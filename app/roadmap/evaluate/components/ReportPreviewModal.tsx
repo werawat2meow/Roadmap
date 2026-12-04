@@ -4,6 +4,7 @@ interface PreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   data: any;
+  compactPrint?: boolean;
 }
 
 // ใช้สี Gradient ตามที่คุณส่งมาต้นฉบับ
@@ -24,6 +25,7 @@ export default function ReportPreviewModal({
   isOpen,
   onClose,
   data,
+  compactPrint = false,
 }: PreviewModalProps) {
   if (!isOpen) return null;
 
@@ -36,6 +38,14 @@ export default function ReportPreviewModal({
     (items ?? []).reduce((sum, item) => sum + Number(item.weight || 0), 0);
 
   const evaluationRound = data?.evaluationRound ?? "-";
+  const summaryComment = String(
+    data?.summaryData?.additionalComment || data?.managerComment || "",
+  ).trim();
+  const disciplineComment = String(data?.disciplineData?.comment || "").trim();
+  const hasSummaryComment = Boolean(summaryComment && summaryComment !== "-");
+  const hasDisciplineComment = Boolean(
+    disciplineComment && disciplineComment !== "-",
+  );
   const disciplineData = data?.disciplineData;
   const totalDisciplineScore = (disciplineData?.disciplineItems ?? []).reduce(
     (sum, item) =>
@@ -44,7 +54,7 @@ export default function ReportPreviewModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto print:p-0 print:bg-white print:block">
+    <div className={`fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto print:p-0 print:bg-white print:block ${compactPrint ? "reports-preview-modal" : ""}`}>
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -115,6 +125,36 @@ export default function ReportPreviewModal({
 
   .print-area:last-child {
     page-break-after: auto !important;
+  }
+
+  .reports-preview-modal .print-area {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 6mm !important;
+    break-after: page;
+    page-break-after: always !important;
+  }
+
+  .reports-preview-modal .print-area:last-of-type {
+    break-after: auto;
+    page-break-after: auto !important;
+  }
+
+  .reports-preview-modal .print-area section {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  .reports-preview-modal .print-area .mt-5 {
+    margin-top: 8px !important;
+  }
+
+  .reports-preview-modal .print-area .mt-8 {
+    margin-top: 12px !important;
+  }
+
+  .reports-preview-modal .print-area .mt-4 {
+    margin-top: 8px !important;
   }
 
   /* 4. จุดตาย: บังคับระยะห่างระหว่าง Section ให้เท่ากันทั้งหมด (แก้ปัญหาเว้นห่างเกิน) */
@@ -341,16 +381,14 @@ export default function ReportPreviewModal({
             </div>
 
             {/* ข้อคิดเห็น */}
-            <div className="mt-5 border border-slate-300 rounded-xl p-3 bg-slate-50/20">
+            {(!compactPrint || hasSummaryComment) && <div className="mt-5 border border-slate-300 rounded-xl p-3 bg-slate-50/20">
               <p className="text-[10px] font-bold text-slate-900 mb-1.5 border-b border-slate-200 pb-1">
                 ข้อคิดเห็นหรือข้อเสนอแนะเพิ่มเติมจากผู้ประเมิน:
               </p>
               <div className="min-h-[50px] text-[11px] text-slate-900 leading-relaxed italic">
-                {data?.summaryData?.additionalComment ||
-                  data?.managerComment ||
-                  "-"}
+                {summaryComment || "-"}
               </div>
-            </div>
+            </div>}
 
             <div className="mt-auto grid grid-cols-2 gap-10">
               <div className="text-center">
@@ -506,7 +544,7 @@ export default function ReportPreviewModal({
                       const totalDeducted = Number(count) * Number(penalty);
 
                       return (
-                        <tr key={i} className="hover:bg-slate-50 leading-tight">
+                        <tr key={i} className="hover:bg-slate-50 leading-tight align-top">
                           {/* บีบบรรทัดให้ชิดขึ้น */}
                           <td className="py-1 px-2 border-x border-slate-200">
                             <div className="flex items-baseline gap-2">
@@ -516,7 +554,7 @@ export default function ReportPreviewModal({
                               <span className="text-slate-900 text-[8px]">
                                 {count} {label.unit}
                               </span>
-                              <span className="text-slate-900 font-normal text-[8px] truncate max-w-[150px]">
+                              <span className="text-slate-900 font-normal text-[8px] whitespace-pre-line break-words">
                                 หัวข้อ: {item.detail || "-"}
                               </span>
                             </div>
@@ -613,14 +651,14 @@ export default function ReportPreviewModal({
             </section>
 
             {/* ข้อคิดเห็น */}
-            <div className="mt-5 border border-slate-300 rounded-xl p-3 bg-slate-50/20">
+            {(!compactPrint || hasDisciplineComment) && <div className="mt-5 border border-slate-300 rounded-xl p-3 bg-slate-50/20">
               <p className="text-[10px] font-bold text-slate-900 mb-1.5 border-b border-slate-200 pb-1">
                 ข้อคิดเห็นหรือข้อเสนอแนะเพิ่มเติมจากผู้ประเมิน:
               </p>
               <div className="min-h-[50px] text-[11px] text-slate-900 leading-relaxed italic">
-                {data?.disciplineData?.comment || "-"}
+                {disciplineComment || "-"}
               </div>
-            </div>
+            </div>}
 
             {/* ลายเซ็น หน้า 2 */}
             <div className="mt-auto grid grid-cols-2 gap-10">

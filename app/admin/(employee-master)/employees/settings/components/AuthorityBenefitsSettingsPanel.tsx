@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleDollarSign, Loader2, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import BenefitSettingsPanel from "./BenefitSettingsPanel";
 
 type PanelTab = "authority" | "benefit";
 type Level = { id: string; level_code: string; level_name: string; sort_order: number; status?: string | null };
@@ -314,9 +315,7 @@ export default function AuthorityBenefitsSettingsPanel({ activeTab, onChange }: 
         <button type="button" onClick={() => onChange("benefit")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "benefit" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>สิทธิประโยชน์</button>
       </div>
 
-      {activeTab === "benefit" ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-600">ส่วน Benefit จะเชื่อมกับ `benefits`, `benefit_matrix` และ `benefit_policy_rules` ที่มีอยู่แล้วในขั้นถัดไป</div>
-      ) : (
+      {activeTab === "benefit" ? <BenefitSettingsPanel /> : (
         <div className="max-h-[calc(100vh-220px)] space-y-5 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 pr-3 lg:p-6 lg:pr-5">
           <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

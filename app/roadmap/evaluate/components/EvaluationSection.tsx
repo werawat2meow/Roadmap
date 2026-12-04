@@ -28,6 +28,7 @@ type EvaluationSectionProps = {
   level: string;
   rows: RowState[];
   options: CategoryItem[];
+  readOnly?: boolean;
   onChangeRow: (rowId: string, next: Partial<RowState>) => void;
   onAddRow: () => void;
   onRemoveRow?: (rowId: string) => void;
@@ -53,6 +54,7 @@ export default function EvaluationSection({
   level,
   rows,
   options,
+  readOnly = false,
   onChangeRow,
   onAddRow,
   onRemoveRow,
@@ -109,7 +111,11 @@ export default function EvaluationSection({
               return (
                 <tr key={row.rowId}>
                   <td className="py-2">
-                    {options.length > 0 ? (
+                    {readOnly ? (
+                      <div className="w-full rounded-md border border-gray-300 bg-slate-50 p-2 text-black min-h-[42px]">
+                        {row.topic || "-"}
+                      </div>
+                    ) : options.length > 0 ? (
                       <select
                         value={row.itemId}
                         onChange={(e) => {

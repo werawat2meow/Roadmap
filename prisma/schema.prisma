@@ -194,31 +194,33 @@ model audit_log_entries {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model custom_oauth_providers {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  provider_type           String
-  identifier              String    @unique
-  name                    String
-  client_id               String
-  client_secret           String
-  acceptable_client_ids   String[]  @default([])
-  scopes                  String[]  @default([])
-  pkce_enabled            Boolean   @default(true)
-  attribute_mapping       Json      @default("{}")
-  authorization_params    Json      @default("{}")
-  enabled                 Boolean   @default(true)
-  email_optional          Boolean   @default(false)
-  issuer                  String?
-  discovery_url           String?
-  skip_nonce_check        Boolean   @default(false)
-  cached_discovery        Json?
-  discovery_cached_at     DateTime? @db.Timestamptz(6)
-  authorization_url       String?
-  token_url               String?
-  userinfo_url            String?
-  jwks_uri                String?
-  created_at              DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime  @default(now()) @db.Timestamptz(6)
-  custom_claims_allowlist String[]  @default([])
+  id                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider_type             String
+  identifier                String    @unique
+  name                      String
+  client_id                 String
+  client_secret             String
+  acceptable_client_ids     String[]  @default([])
+  scopes                    String[]  @default([])
+  pkce_enabled              Boolean   @default(true)
+  attribute_mapping         Json      @default("{}")
+  authorization_params      Json      @default("{}")
+  enabled                   Boolean   @default(true)
+  email_optional            Boolean   @default(false)
+  issuer                    String?
+  discovery_url             String?
+  skip_nonce_check          Boolean   @default(false)
+  cached_discovery          Json?
+  discovery_cached_at       DateTime? @db.Timestamptz(6)
+  authorization_url         String?
+  token_url                 String?
+  userinfo_url              String?
+  jwks_uri                  String?
+  created_at                DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at                DateTime  @default(now()) @db.Timestamptz(6)
+  custom_claims_allowlist   String[]  @default([])
+  client_auth_method        String    @default("client_secret")
+  client_assertion_audience String?
 
   @@index([created_at])
   @@index([enabled])
@@ -571,6 +573,8 @@ model sessions {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model sso_domains {
   id              String        @id @db.Uuid
   sso_provider_id String        @db.Uuid
@@ -586,6 +590,8 @@ model sso_domains {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -632,6 +638,8 @@ model sso_providers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -1001,6 +1009,8 @@ model benefit_notifications {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -1601,6 +1611,7 @@ model employees {
   employee_movement_records                                                                       employee_movement_records[]
   employee_movements                                                                              employee_movements[]
   employee_position_assignments                                                                   employee_position_assignments[]
+  employee_present_overrides                                                                      employee_present_overrides[]
   employee_running_numbers                                                                        employee_running_numbers[]
   employee_skills_employee_skills_employee_idToemployees                                          employee_skills[]                    @relation("employee_skills_employee_idToemployees")
   employee_skills_employee_skills_verified_byToemployees                                          employee_skills[]                    @relation("employee_skills_verified_byToemployees")
@@ -1647,6 +1658,7 @@ model employees {
   recruit_orientation_handovers_recruit_orientation_handovers_delivered_by_employee_idToemployees recruit_orientation_handovers[]      @relation("recruit_orientation_handovers_delivered_by_employee_idToemployees")
   recruit_orientation_handovers_recruit_orientation_handovers_receiver_employee_idToemployees     recruit_orientation_handovers[]      @relation("recruit_orientation_handovers_receiver_employee_idToemployees")
   recruit_orientation_participants                                                                recruit_orientation_participants[]
+  rm_cycle_submission_exceptions                                                                  rm_cycle_submission_exceptions[]
   RmEvaluationReviewer                                                                            RmEvaluationReviewer[]
   rm_user_access                                                                                  RmUserAccess[]
   sop_approval_steps                                                                              sop_approval_steps[]
@@ -2290,6 +2302,8 @@ model user_accounts {
   sop_admin_queue                                                                                 sop_admin_queue[]
   sop_approval_steps                                                                              sop_approval_steps[]
   sop_audit_logs                                                                                  sop_audit_logs[]
+  sop_authoring_assets                                                                            sop_authoring_assets[]
+  sop_authoring_sources                                                                           sop_authoring_sources[]
   sop_documents_sop_documents_owner_user_account_idTouser_accounts                                sop_documents[]                          @relation("sop_documents_owner_user_account_idTouser_accounts")
   sop_documents_sop_documents_published_byTouser_accounts                                         sop_documents[]                          @relation("sop_documents_published_byTouser_accounts")
   sop_employee_signatures                                                                         sop_employee_signatures[]
@@ -2297,6 +2311,7 @@ model user_accounts {
   sop_import_batches                                                                              sop_import_batches[]
   sop_signer_steps                                                                                sop_signer_steps[]
   sop_status_history                                                                              sop_status_history[]
+  sop_storage_jobs                                                                                sop_storage_jobs[]
   sop_submissions                                                                                 sop_submissions[]
   sop_user_permissions_sop_user_permissions_granted_byTouser_accounts                             sop_user_permissions[]                   @relation("sop_user_permissions_granted_byTouser_accounts")
   sop_user_permissions_sop_user_permissions_user_account_idTouser_accounts                        sop_user_permissions[]                   @relation("sop_user_permissions_user_account_idTouser_accounts")
@@ -3224,6 +3239,7 @@ model position_levels {
   authority_category_level_rules   authority_category_level_rules[]
   authority_level_rules            authority_level_rules[]
   employee_compensations           employee_compensations[]
+  employee_present_overrides       employee_present_overrides[]
   employees                        employees[]
   position_family_levels           position_family_levels[]
   position_level_bands             position_level_bands[]
@@ -3599,6 +3615,8 @@ model employee_code_settings {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model employee_running_numbers {
   id                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id               String                 @db.Uuid
@@ -3953,6 +3971,8 @@ model salary_components {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4371,6 +4391,8 @@ model recruit_additional_cost {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model deduction_types {
   id                                                      String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                              String         @db.Uuid
@@ -4408,6 +4430,8 @@ model deduction_types {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4630,6 +4654,8 @@ model employee_statutory_profiles {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model formula_variables {
   id                                                        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                                String         @db.Uuid
@@ -4664,6 +4690,8 @@ model formula_variables {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4750,6 +4778,8 @@ model hr_policy_versions {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model payroll_formulas {
   id                                                       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                               String         @db.Uuid
@@ -4788,6 +4818,8 @@ model payroll_formulas {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4882,6 +4914,8 @@ model payroll_run_items {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model payroll_runs {
   id                                                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                           String              @db.Uuid
@@ -4939,6 +4973,8 @@ model recruit_benefit_center {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -5013,6 +5049,8 @@ model tax_rate_brackets {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -5372,6 +5410,24 @@ model rm_cycle_settings {
   created_at                 DateTime @default(now()) @db.Timestamptz(6)
   updated_at                 DateTime @default(now()) @db.Timestamptz(6)
 
+  @@schema("public")
+}
+
+model rm_cycle_submission_exceptions {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  manager_id String    @db.Uuid
+  expires_at DateTime  @db.Timestamptz(6)
+  reason     String
+  status     String    @default("active")
+  granted_by String?   @db.Uuid
+  revoked_by String?   @db.Uuid
+  revoked_at DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @default(now()) @db.Timestamptz(6)
+  employees  employees @relation(fields: [manager_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([manager_id], map: "rm_cycle_submission_exceptions_manager_idx")
+  @@index([status, expires_at], map: "rm_cycle_submission_exceptions_active_idx")
   @@schema("public")
 }
 
@@ -6399,7 +6455,7 @@ model sop_audit_logs {
   new_data        Json?
   ip_address      String?          @db.Inet
   user_agent      String?          @db.VarChar(1000)
-  request_id      String?          @db.Uuid
+  request_id      String?          @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   created_at      DateTime         @default(now()) @db.Timestamptz(6)
   employees       employees?       @relation(fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sop_documents   sop_documents?   @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -6407,52 +6463,63 @@ model sop_audit_logs {
   user_accounts   user_accounts?   @relation(fields: [user_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([sop_id, created_at(sort: Desc)], map: "sop_audit_logs_sop_created_idx")
+  @@index([created_at(sort: Desc), id(sort: Desc)], map: "sop_audit_page_idx")
   @@schema("public")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model sop_documents {
-  id                                                               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sop_code                                                         String                 @unique @db.VarChar(255)
-  title                                                            String                 @db.VarChar(1000)
-  department_id                                                    String                 @db.Uuid
-  division_id                                                      String                 @db.Uuid
-  unit_id                                                          String?                @db.Uuid
-  running_year                                                     Int
-  running_number                                                   Int
-  branch_visibility                                                String                 @default("own_branch") @db.VarChar(30)
-  business_visibility                                              String                 @default("private") @db.VarChar(20)
-  status                                                           String                 @default("draft") @db.VarChar(40)
-  current_pdf_file_id                                              String?                @db.Uuid
-  revised_from_sop_id                                              String?                @db.Uuid
-  owner_user_account_id                                            String                 @db.Uuid
-  published_at                                                     DateTime?              @db.Timestamptz(6)
-  published_by                                                     String?                @db.Uuid
-  created_at                                                       DateTime               @default(now()) @db.Timestamptz(6)
-  updated_at                                                       DateTime               @default(now()) @db.Timestamptz(6)
-  branch_id                                                        String                 @db.Uuid
-  sop_audit_logs                                                   sop_audit_logs[]
-  branches                                                         branches               @relation(fields: [branch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_files_sop_documents_current_pdf_file_idTosop_files           sop_files?             @relation("sop_documents_current_pdf_file_idTosop_files", fields: [current_pdf_file_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sop_documents_current_pdf_fk")
-  departments                                                      departments            @relation(fields: [department_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  divisions                                                        divisions              @relation(fields: [division_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  user_accounts_sop_documents_owner_user_account_idTouser_accounts user_accounts          @relation("sop_documents_owner_user_account_idTouser_accounts", fields: [owner_user_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  user_accounts_sop_documents_published_byTouser_accounts          user_accounts?         @relation("sop_documents_published_byTouser_accounts", fields: [published_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_documents                                                    sop_documents?         @relation("sop_documentsTosop_documents", fields: [revised_from_sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  other_sop_documents                                              sop_documents[]        @relation("sop_documentsTosop_documents")
-  units                                                            units?                 @relation(fields: [unit_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_files_sop_files_sop_idTosop_documents                        sop_files[]            @relation("sop_files_sop_idTosop_documents")
-  sop_import_rows                                                  sop_import_rows[]
-  sop_related_branches                                             sop_related_branches[]
-  sop_related_scopes                                               sop_related_scopes[]
-  sop_status_history                                               sop_status_history[]
-  sop_submissions                                                  sop_submissions[]
+  id                                                                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sop_code                                                                 String                 @unique @db.VarChar(255)
+  title                                                                    String                 @db.VarChar(1000)
+  department_id                                                            String                 @db.Uuid
+  division_id                                                              String                 @db.Uuid
+  unit_id                                                                  String?                @db.Uuid
+  running_year                                                             Int
+  running_number                                                           Int
+  branch_visibility                                                        String                 @default("own_branch") @db.VarChar(30)
+  business_visibility                                                      String                 @default("private") @db.VarChar(20)
+  status                                                                   String                 @default("draft") @db.VarChar(40)
+  current_pdf_file_id                                                      String?                @db.Uuid
+  revised_from_sop_id                                                      String?                @db.Uuid
+  owner_user_account_id                                                    String                 @db.Uuid
+  published_at                                                             DateTime?              @db.Timestamptz(6)
+  published_by                                                             String?                @db.Uuid
+  created_at                                                               DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                                                               DateTime               @default(now()) @db.Timestamptz(6)
+  branch_id                                                                String                 @db.Uuid
+  publish_lineage_id                                                       String                 @db.Uuid
+  sop_audit_logs                                                           sop_audit_logs[]
+  sop_authoring_sources                                                    sop_authoring_sources?
+  branches                                                                 branches               @relation(fields: [branch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_files_sop_documents_current_pdf_file_idTosop_files                   sop_files?             @relation("sop_documents_current_pdf_file_idTosop_files", fields: [current_pdf_file_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sop_documents_current_pdf_fk")
+  departments                                                              departments            @relation(fields: [department_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  divisions                                                                divisions              @relation(fields: [division_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_accounts_sop_documents_owner_user_account_idTouser_accounts         user_accounts          @relation("sop_documents_owner_user_account_idTouser_accounts", fields: [owner_user_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents_sop_documents_publish_lineage_idTosop_documents            sop_documents          @relation("sop_documents_publish_lineage_idTosop_documents", fields: [publish_lineage_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_sop_documents_sop_documents_publish_lineage_idTosop_documents      sop_documents[]        @relation("sop_documents_publish_lineage_idTosop_documents")
+  user_accounts_sop_documents_published_byTouser_accounts                  user_accounts?         @relation("sop_documents_published_byTouser_accounts", fields: [published_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents                                                            sop_documents?         @relation("sop_documentsTosop_documents", fields: [revised_from_sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_sop_documents                                                      sop_documents[]        @relation("sop_documentsTosop_documents")
+  units                                                                    units?                 @relation(fields: [unit_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_files_sop_files_sop_idTosop_documents                                sop_files[]            @relation("sop_files_sop_idTosop_documents")
+  sop_import_rows                                                          sop_import_rows[]
+  sop_publications                                                         sop_publications?
+  sop_publish_lineages_sop_publish_lineages_current_sop_idTosop_documents  sop_publish_lineages?  @relation("sop_publish_lineages_current_sop_idTosop_documents")
+  sop_publish_lineages_sop_publish_lineages_idTosop_documents              sop_publish_lineages?  @relation("sop_publish_lineages_idTosop_documents")
+  sop_publish_lineages_sop_publish_lineages_previous_sop_idTosop_documents sop_publish_lineages?  @relation("sop_publish_lineages_previous_sop_idTosop_documents")
+  sop_related_branches                                                     sop_related_branches[]
+  sop_related_scopes                                                       sop_related_scopes[]
+  sop_status_history                                                       sop_status_history[]
+  sop_storage_jobs                                                         sop_storage_jobs[]
+  sop_submissions                                                          sop_submissions[]
 
   @@unique([department_id, division_id, running_year, running_number], map: "sop_documents_running_key")
   @@index([branch_id, department_id, division_id], map: "sop_documents_org_idx")
   @@index([revised_from_sop_id], map: "sop_documents_revised_from_idx")
   @@index([status, updated_at(sort: Desc)], map: "sop_documents_status_updated_idx")
+  @@index([publish_lineage_id], map: "sop_documents_publish_lineage_idx")
   @@schema("public")
 }
 
@@ -6478,24 +6545,27 @@ model sop_employee_signatures {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model sop_files {
-  id                                                           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sop_id                                                       String            @db.Uuid
-  submission_id                                                String?           @db.Uuid
+  id                                                           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sop_id                                                       String                  @db.Uuid
+  submission_id                                                String?                 @db.Uuid
   revision_no                                                  Int
-  source_type                                                  String            @db.VarChar(30)
-  original_file_name                                           String            @db.VarChar(500)
-  object_key                                                   String            @unique @db.VarChar(1000)
-  mime_type                                                    String            @db.VarChar(100)
+  source_type                                                  String                  @db.VarChar(30)
+  original_file_name                                           String                  @db.VarChar(500)
+  object_key                                                   String                  @unique @db.VarChar(1000)
+  mime_type                                                    String                  @db.VarChar(100)
   file_size                                                    BigInt
-  checksum_sha256                                              String            @db.Char(64)
-  is_current                                                   Boolean           @default(false)
-  uploaded_by                                                  String?           @db.Uuid
-  created_at                                                   DateTime          @default(now()) @db.Timestamptz(6)
-  sop_documents_sop_documents_current_pdf_file_idTosop_files   sop_documents[]   @relation("sop_documents_current_pdf_file_idTosop_files")
-  sop_documents_sop_files_sop_idTosop_documents                sop_documents     @relation("sop_files_sop_idTosop_documents", fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_submissions                                              sop_submissions?  @relation(fields: [submission_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sop_files_submission_fk")
-  user_accounts                                                user_accounts?    @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_submissions_sop_submissions_submitted_file_idTosop_files sop_submissions[] @relation("sop_submissions_submitted_file_idTosop_files")
+  checksum_sha256                                              String                  @db.Char(64)
+  is_current                                                   Boolean                 @default(false)
+  uploaded_by                                                  String?                 @db.Uuid
+  created_at                                                   DateTime                @default(now()) @db.Timestamptz(6)
+  sop_authoring_sources                                        sop_authoring_sources[]
+  sop_documents_sop_documents_current_pdf_file_idTosop_files   sop_documents[]         @relation("sop_documents_current_pdf_file_idTosop_files")
+  sop_documents_sop_files_sop_idTosop_documents                sop_documents           @relation("sop_files_sop_idTosop_documents", fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_submissions                                              sop_submissions?        @relation(fields: [submission_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "sop_files_submission_fk")
+  user_accounts                                                user_accounts?          @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_publications                                             sop_publications?
+  sop_storage_jobs                                             sop_storage_jobs[]
+  sop_submissions_sop_submissions_submitted_file_idTosop_files sop_submissions[]       @relation("sop_submissions_submitted_file_idTosop_files")
 
   @@unique([sop_id, revision_no], map: "sop_files_revision_key")
   @@schema("public")
@@ -6504,40 +6574,54 @@ model sop_files {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model sop_import_batches {
-  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  file_name       String            @db.VarChar(500)
-  status          String            @default("uploaded") @db.VarChar(20)
-  total_rows      Int               @default(0)
-  valid_rows      Int               @default(0)
-  invalid_rows    Int               @default(0)
-  imported_rows   Int               @default(0)
-  failed_rows     Int               @default(0)
-  created_by      String?           @db.Uuid
-  started_at      DateTime?         @db.Timestamptz(6)
-  completed_at    DateTime?         @db.Timestamptz(6)
-  created_at      DateTime          @default(now()) @db.Timestamptz(6)
-  user_accounts   user_accounts?    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  sop_import_rows sop_import_rows[]
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  file_name         String            @db.VarChar(500)
+  status            String            @default("uploaded") @db.VarChar(20)
+  total_rows        Int               @default(0)
+  valid_rows        Int               @default(0)
+  invalid_rows      Int               @default(0)
+  imported_rows     Int               @default(0)
+  failed_rows       Int               @default(0)
+  created_by        String?           @db.Uuid
+  started_at        DateTime?         @db.Timestamptz(6)
+  completed_at      DateTime?         @db.Timestamptz(6)
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+  batch_fingerprint String?
+  updated_at        DateTime          @default(now()) @db.Timestamptz(6)
+  user_accounts     user_accounts?    @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_import_rows   sop_import_rows[]
 
+  @@index([created_by, created_at(sort: Desc)], map: "sop_import_owner_idx")
   @@schema("public")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model sop_import_rows {
-  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  batch_id           String             @db.Uuid
-  row_no             Int
-  source_data        Json               @default("{}")
-  mapped_data        Json               @default("{}")
-  status             String             @default("ready") @db.VarChar(20)
-  error_messages     Json               @default("[]")
-  sop_id             String?            @db.Uuid
-  created_at         DateTime           @default(now()) @db.Timestamptz(6)
-  sop_import_batches sop_import_batches @relation(fields: [batch_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  sop_documents      sop_documents?     @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batch_id             String             @db.Uuid
+  row_no               Int
+  source_data          Json               @default("{}")
+  mapped_data          Json               @default("{}")
+  status               String             @default("ready") @db.VarChar(20)
+  error_messages       Json               @default("[]")
+  sop_id               String?            @db.Uuid
+  created_at           DateTime           @default(now()) @db.Timestamptz(6)
+  row_fingerprint      String?
+  planned_sop_id       String             @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pdf_file_name        String?
+  pdf_checksum_sha256  String?
+  staged_object_key    String?
+  warning_messages     Json               @default("[]")
+  warning_confirmed_at DateTime?          @db.Timestamptz(6)
+  attempt_count        Int                @default(0)
+  last_error_code      String?
+  updated_at           DateTime           @default(now()) @db.Timestamptz(6)
+  sop_import_batches   sop_import_batches @relation(fields: [batch_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sop_documents        sop_documents?     @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([batch_id, row_no], map: "sop_import_rows_key")
+  @@index([batch_id, status, row_no], map: "sop_import_resume_idx")
   @@schema("public")
 }
 
@@ -6653,6 +6737,7 @@ model sop_status_history {
   sop_submissions sop_submissions? @relation(fields: [submission_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([sop_id, acted_at(sort: Desc)], map: "sop_status_history_sop_acted_idx")
+  @@index([sop_id, acted_at(sort: Desc), id(sort: Desc)], map: "sop_history_page_idx")
   @@schema("public")
 }
 
@@ -6678,6 +6763,7 @@ model sop_submissions {
   sop_files                                              sop_files[]
   sop_signer_steps                                       sop_signer_steps[]
   sop_status_history                                     sop_status_history[]
+  sop_storage_jobs                                       sop_storage_jobs[]
   sop_documents                                          sop_documents         @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   user_accounts                                          user_accounts         @relation(fields: [submitted_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   sop_files_sop_submissions_submitted_file_idTosop_files sop_files?            @relation("sop_submissions_submitted_file_idTosop_files", fields: [submitted_file_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sop_submissions_submitted_file_fk")
@@ -6807,6 +6893,148 @@ model sop_related_branches {
 
   @@unique([sop_id, branch_id], map: "sop_related_branches_unique")
   @@index([branch_id, sop_id], map: "sop_related_branches_branch_idx")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model employee_present_overrides {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id       String           @db.Uuid
+  override_type     String
+  title             String
+  code              String?
+  description       String?
+  position_level_id String?          @db.Uuid
+  is_allowed        Boolean          @default(true)
+  amount            Decimal?         @db.Decimal(14, 2)
+  amount_unit       String?
+  quota_frequency   String?
+  is_unlimited      Boolean          @default(false)
+  scope_text        String?
+  condition_text    String?
+  note              String?
+  apply_scope       String           @default("permanent")
+  effective_from    DateTime?        @db.Date
+  effective_to      DateTime?        @db.Date
+  is_active         Boolean          @default(true)
+  created_by        String?          @db.Uuid
+  updated_by        String?          @db.Uuid
+  created_at        DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime         @default(now()) @db.Timestamptz(6)
+  employees         employees        @relation(fields: [employee_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  position_levels   position_levels? @relation(fields: [position_level_id], references: [id], onUpdate: NoAction)
+
+  @@index([is_active], map: "idx_employee_present_overrides_active")
+  @@index([employee_id], map: "idx_employee_present_overrides_employee")
+  @@index([position_level_id], map: "idx_employee_present_overrides_level")
+  @@index([override_type], map: "idx_employee_present_overrides_type")
+  @@schema("public")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sop_publications {
+  sop_id               String               @id @db.Uuid
+  lineage_id           String               @db.Uuid
+  file_id              String               @unique @db.Uuid
+  object_key           String               @unique
+  published_at         DateTime             @default(now()) @db.Timestamptz(6)
+  storage_deleted_at   DateTime?            @db.Timestamptz(6)
+  sop_files            sop_files            @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_publish_lineages sop_publish_lineages @relation(fields: [lineage_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents        sop_documents        @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sop_publish_lineages {
+  id                                                                String             @id @db.Uuid
+  current_sop_id                                                    String?            @unique @db.Uuid
+  previous_sop_id                                                   String?            @unique @db.Uuid
+  sop_publications                                                  sop_publications[]
+  sop_documents_sop_publish_lineages_current_sop_idTosop_documents  sop_documents?     @relation("sop_publish_lineages_current_sop_idTosop_documents", fields: [current_sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents_sop_publish_lineages_idTosop_documents              sop_documents      @relation("sop_publish_lineages_idTosop_documents", fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents_sop_publish_lineages_previous_sop_idTosop_documents sop_documents?     @relation("sop_publish_lineages_previous_sop_idTosop_documents", fields: [previous_sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_storage_jobs                                                  sop_storage_jobs[]
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sop_storage_jobs {
+  id                    String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  operation_key         String               @unique
+  operation             String
+  lineage_id            String               @db.Uuid
+  sop_id                String               @db.Uuid
+  submission_id         String?              @db.Uuid
+  file_id               String               @db.Uuid
+  actor_user_account_id String               @db.Uuid
+  source_key            String
+  destination_key       String?
+  checksum_sha256       String
+  status                String               @default("pending")
+  claim_token           String?              @db.Uuid
+  lease_until           DateTime?            @db.Timestamptz(6)
+  attempts              Int                  @default(0)
+  error_code            String?
+  created_at            DateTime             @default(now()) @db.Timestamptz(6)
+  completed_at          DateTime?            @db.Timestamptz(6)
+  user_accounts         user_accounts        @relation(fields: [actor_user_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_files             sop_files            @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_publish_lineages  sop_publish_lineages @relation(fields: [lineage_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_documents         sop_documents        @relation(fields: [sop_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_submissions       sop_submissions?     @relation(fields: [submission_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sop_authoring_assets {
+  id                    String                @id @db.Uuid
+  sop_id                String                @db.Uuid
+  created_by            String                @db.Uuid
+  state                 String                @default("pending")
+  object_key            String                @unique
+  mime_type             String
+  file_size             Int
+  width                 Int
+  height                Int
+  checksum_sha256       String
+  created_at            DateTime              @default(now()) @db.Timestamptz(6)
+  ready_at              DateTime?             @db.Timestamptz(6)
+  user_accounts         user_accounts         @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_authoring_sources sop_authoring_sources @relation(fields: [sop_id], references: [sop_id], onUpdate: NoAction)
+
+  @@index([sop_id, state, id], map: "sop_authoring_assets_sop_idx")
+  @@schema("public")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model sop_authoring_sources {
+  sop_id                 String                 @id @db.Uuid
+  source_kind            String                 @default("editor")
+  schema_version         Int                    @default(1)
+  editor_document        Json                   @default("{\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\"}]}")
+  document_settings      Json                   @default("{\"paper\": \"A4\", \"styles\": {\"body\": {\"fontId\": \"sarabun\", \"fontSizePt\": 16}, \"heading1\": {\"fontId\": \"sarabun\", \"fontSizePt\": 24}, \"heading2\": {\"fontId\": \"sarabun\", \"fontSizePt\": 20}, \"heading3\": {\"fontId\": \"sarabun\", \"fontSizePt\": 18}}, \"marginCm\": {\"top\": 2.54, \"left\": 2.54, \"right\": 2.54, \"bottom\": 2.54}, \"lineHeight\": 1.5, \"paragraphSpacingPt\": {\"after\": 6, \"before\": 0}}")
+  revision               Int                    @default(1)
+  generated_pdf_revision Int?
+  generated_pdf_file_id  String?                @db.Uuid
+  created_by             String                 @db.Uuid
+  create_request_id      String                 @db.Uuid
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  sop_authoring_assets   sop_authoring_assets[]
+  user_accounts          user_accounts          @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sop_files              sop_files?             @relation(fields: [generated_pdf_file_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sop_documents          sop_documents          @relation(fields: [sop_id], references: [id], onUpdate: NoAction)
+
+  @@unique([created_by, create_request_id], map: "sop_authoring_request_key")
   @@schema("public")
 }
 

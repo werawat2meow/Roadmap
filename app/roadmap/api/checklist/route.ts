@@ -192,7 +192,7 @@ export async function GET() {
       ? await supabaseAdmin
           .from("employees")
           .select(
-            "id,employee_code,first_name_th,last_name_th,nick_name,department_id,hire_date,position_level_id,position_levels(level_code,level_name),positions(position_name,position_level_mappings(is_default,position_levels(level_code,level_name)))",
+            "id,employee_code,first_name_th,last_name_th,nick_name,department_id,division_id,unit_id,branch_id,hire_date,position_level_id,position_levels(level_code,level_name),branches(branch_code,branch_name),divisions(division_name),units(unit_name),positions(position_name,position_level_mappings(is_default,position_levels(level_code,level_name)))",
           )
           .in("id", employeeIds)
       : { data: [], error: null };
@@ -283,6 +283,10 @@ export async function GET() {
             departmentMap.get(employee.department_id) ||
             employee.department_id ||
             "-",
+          branchCode: employee.branches?.branch_code || "-",
+          branchName: employee.branches?.branch_name || "-",
+          division: employee.divisions?.division_name || employee.division_id || "-",
+          unit: employee.units?.unit_name || employee.unit_id || "-",
           company: extraData.company || extraData.companyName || "-",
           evaluatorName: evaluatorMap.get(evaluation.evaluator_id) || "-",
           position: employee.positions?.position_name || "-",
@@ -316,6 +320,7 @@ export async function GET() {
           evaluationType,
           evaluationStatus: evaluation.status,
           approvedAt: evaluation.approved_at,
+          createdAt: evaluation.created_at,
           totalScore: evaluation.totalScore,
           maxScore: evaluation.maxScore,
           grade: evaluation.grade,

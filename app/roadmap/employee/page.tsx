@@ -184,7 +184,7 @@ export default function EmployeePage() {
   };
 
   const checkProbationAlerts = (employeeList: Employee[]) => {
-    const thresholds = [60, 90, 120];
+    const thresholds = [60, 90, 115];
     const alerts = employeeList
       .map((employee) => {
         if (!employee.hireDate) return null;
@@ -224,7 +224,7 @@ export default function EmployeePage() {
           setEmployees(loaded);
 
           // checkProbationAlerts logic moved here
-          const thresholds = [60, 90, 120];
+          const thresholds = [60, 90, 115];
           const alerts = loaded
             .map((employee) => {
               if (!employee.hireDate) return null;
@@ -634,7 +634,7 @@ export default function EmployeePage() {
                           แจ้งเตือน Probation
                         </h2>
                         <p className="mt-0.5 text-xs font-medium text-slate-500">
-                          พบพนักงานใกล้ครบวันประเมิน Probation (60 / 90 / 120
+                          พบพนักงานใกล้ครบวันประเมิน Probation (60 / 90 / 115
                           วัน)
                         </p>
                       </div>

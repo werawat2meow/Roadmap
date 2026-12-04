@@ -48,7 +48,7 @@ export async function POST(req: Request) {
 
     const { data: currentEvaluation, error: currentError } = await supabaseAdmin
       .from("rm_evaluations")
-      .select("id,status,employee_id,new_level")
+      .select("id,status,employee_id,new_level,new_designation,newSalary")
       .eq("id", evaluationId)
       .maybeSingle();
     if (currentError) throw currentError;
@@ -66,9 +66,15 @@ export async function POST(req: Request) {
     }
 
     let approvedPositionLevel: { id: string } | null = null;
+    let approvedPosition: { id: string } | null = null;
     if (action === "approve") {
       const requestedLevel = String(currentEvaluation.new_level ?? "").trim();
-      if (requestedLevel) {
+      const requestedDesignation = String(
+        currentEvaluation.new_designation ?? "",
+      ).trim();
+      // A dash/empty value means the employee keeps the current level.
+      // Only resolve and apply a new position level when one was explicitly proposed.
+      if (requestedLevel && requestedLevel !== "-") {
         const positionLevelResult = await supabaseAdmin
           .from("position_levels")
           .select("id")
@@ -97,6 +103,63 @@ export async function POST(req: Request) {
             },
             { status: 400 },
           );
+        }
+      }
+
+      if (requestedDesignation && requestedDesignation !== "-") {
+        const positionResult = await supabaseAdmin
+          .from("positions")
+          .select("id")
+          .eq("status", "active")
+          .ilike("position_name", requestedDesignation)
+          .order("created_at", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (positionResult.error) throw positionResult.error;
+        approvedPosition = positionResult.data;
+
+        if (!approvedPosition) {
+          const generatedPositionCode = `AUTO-${Date.now().toString(36).toUpperCase()}`;
+          const createdPositionResult = await supabaseAdmin
+            .from("positions")
+            .insert({
+              position_code: generatedPositionCode,
+              position_name: requestedDesignation,
+              status: "active",
+            })
+            .select("id")
+            .single();
+
+          if (createdPositionResult.error) {
+            throw createdPositionResult.error;
+          }
+
+          approvedPosition = createdPositionResult.data;
+        }
+
+        if (approvedPositionLevel) {
+          const { data: existingMapping, error: mappingLookupError } =
+            await supabaseAdmin
+              .from("position_level_mappings")
+              .select("id")
+              .eq("position_id", approvedPosition.id)
+              .eq("position_level_id", approvedPositionLevel.id)
+              .maybeSingle();
+
+          if (mappingLookupError) throw mappingLookupError;
+
+          if (!existingMapping) {
+            const { error: mappingInsertError } = await supabaseAdmin
+              .from("position_level_mappings")
+              .insert({
+                position_id: approvedPosition.id,
+                position_level_id: approvedPositionLevel.id,
+                is_default: true,
+              });
+
+            if (mappingInsertError) throw mappingInsertError;
+          }
         }
       }
     }
@@ -189,16 +252,70 @@ export async function POST(req: Request) {
         .maybeSingle();
 
       if (evalFetchError) throw evalFetchError;
-      if (approvedPositionLevel) {
+      if (approvedPositionLevel || approvedPosition) {
+        const employeeUpdatePayload: Record<string, unknown> = {
+          updated_at: now,
+        };
+
+        if (approvedPositionLevel) {
+          employeeUpdatePayload.position_level_id = approvedPositionLevel.id;
+        }
+        if (approvedPosition) {
+          employeeUpdatePayload.position_id = approvedPosition.id;
+        }
+
         const { error: employeeLevelError } = await supabaseAdmin
           .from("employees")
-          .update({
-            position_level_id: approvedPositionLevel.id,
-            updated_at: now,
-          })
+          .update(employeeUpdatePayload)
           .eq("id", evaluation.employee_id);
 
         if (employeeLevelError) throw employeeLevelError;
+      }
+
+      const approvedSalary = Number(currentEvaluation.newSalary);
+      if (Number.isFinite(approvedSalary) && approvedSalary > 0) {
+        const { data: currentCompensation, error: compensationLookupError } =
+          await supabaseAdmin
+            .from("employee_compensations")
+            .select("id")
+            .eq("employee_id", evaluation.employee_id)
+            .eq("status", "active")
+            .order("effective_from", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+        if (compensationLookupError) throw compensationLookupError;
+
+        const compensationPayload: Record<string, unknown> = {
+          base_salary: approvedSalary,
+          updated_by: auth.user.id,
+          updated_at: now,
+          source_type: "manual",
+          reason: "อัปเดตเงินเดือนจากผลการประเมินที่อนุมัติแล้ว",
+        };
+
+        if (approvedPosition) {
+          compensationPayload.position_id = approvedPosition.id;
+        }
+        if (approvedPositionLevel) {
+          compensationPayload.position_level_id = approvedPositionLevel.id;
+        }
+
+        const compensationMutation = currentCompensation
+          ? supabaseAdmin
+              .from("employee_compensations")
+              .update(compensationPayload)
+              .eq("id", currentCompensation.id)
+          : supabaseAdmin.from("employee_compensations").insert({
+              employee_id: evaluation.employee_id,
+              ...compensationPayload,
+              currency_code: "THB",
+              effective_from: now.slice(0, 10),
+              status: "active",
+            });
+
+        const { error: compensationMutationError } = await compensationMutation;
+        if (compensationMutationError) throw compensationMutationError;
       }
 
       const evaluationTypeName =

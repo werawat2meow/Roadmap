@@ -69,13 +69,11 @@ export async function GET() {
         first_name_en,
         last_name_en,
         department_id,
+        position_level_id,
         departments(department_name),
+        position_levels(level_code, level_name),
         positions(
-          position_name,
-          position_level_mappings(
-            is_default,
-            position_levels(level_code, level_name)
-          )
+          position_name
         )
       `,
       )
@@ -167,15 +165,11 @@ export async function GET() {
       const scorePercent = Math.round((rawScore / maxScore) * 100 * 100) / 100;
       const calculatedGrade = getGrade(scorePercent);
 
-      const levelMapping =
-        emp?.positions?.position_level_mappings?.find(
-          (m: any) => m.is_default,
-        ) || emp?.positions?.position_level_mappings?.[0];
-      const positionLevel = levelMapping?.position_levels;
+      const positionLevel = emp?.position_levels;
       const levelCode =
         positionLevel?.level_code || positionLevel?.level_name || "";
 
-      const displayLevel = item.newLevel || levelCode || "P1";
+      const displayLevel = levelCode || "P1";
       const deptName = emp?.departments?.department_name || "ไม่ระบุแผนก";
       const posName = emp?.positions?.position_name || "พนักงาน";
 

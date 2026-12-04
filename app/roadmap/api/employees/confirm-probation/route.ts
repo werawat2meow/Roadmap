@@ -97,6 +97,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const { data: activeStatus, error: activeStatusError } =
+      await supabaseAdmin
+        .from("employee_statuses")
+        .select("id")
+        .eq("status_code", "ACTIVE")
+        .maybeSingle();
+
+    if (activeStatusError) throw activeStatusError;
+
+    if (!activeStatus?.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "ไม่พบสถานะพนักงาน ACTIVE ในตาราง employee_statuses",
+        },
+        { status: 400 },
+      );
+    }
+
     const now = new Date().toISOString();
 
     const { error: updateError } = await supabaseAdmin
@@ -104,6 +123,7 @@ export async function POST(req: Request) {
       .update({
         probation_status: "passed",
         employment_type_id: fulltimeType.id,
+        employee_status_id: activeStatus.id,
         confirmation_date: now,
         updated_at: now,
       })

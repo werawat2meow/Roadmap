@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Select } from "antd";
 import ScoreChart from "./ScoreChart";
 import ExpectationPreviewModal from "./ExpectationPreviewModal";
 import OutsideFormPreviewModal from "./OutsideFormPreviewModal";
+import { defaultDisciplineData } from "./DisciplineSummaryPanel";
 
 // 1. เพิ่มการกำหนดประเภทข้อกำหนด (Interface) เพื่อรับข้อมูลฟอร์มจริงจากคอมโพเนนต์แม่
 interface SummarySidebarProps {
@@ -37,6 +38,7 @@ interface SummarySidebarProps {
     examMaxScore?: number;
     maxScore?: number;
     disciplineData?: any;
+    employeeCodes?: string[];
   };
   employeeId?: string;
   uploadedBy?: string;
@@ -55,6 +57,7 @@ interface SummarySidebarProps {
   onExamScoreChange?: (value: number) => void;
   onExamMaxScoreChange?: (value: number) => void;
   onMaxScoreChange?: (value: number) => void;
+  onDisciplineChange?: (updates: { disciplineData: any }) => void;
   evaluationType?: string;
   onSaveDraft?: () => void;
   onSubmit?: () => void;
@@ -77,6 +80,14 @@ type SalaryInputProps = {
   onRangeChange?: (value: number) => void;
   onTextChange?: (value: string) => void;
   readOnly?: boolean;
+};
+
+const getTodayForDateInput = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };
 
 const SalaryInput = ({
@@ -134,6 +145,7 @@ export default function SummarySidebar({
   onExamScoreChange,
   onExamMaxScoreChange,
   onMaxScoreChange,
+  onDisciplineChange,
   onSaveDraft,
   onSubmit,
   onPreview,
@@ -144,12 +156,36 @@ export default function SummarySidebar({
   // State สำหรับควบคุมการเปิด-ปิดหน้าต่าง Preview
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isOutsideOpen, setIsOutsideOpen] = useState(false);
+  const [isIncidentOpen, setIsIncidentOpen] = useState(false);
+  const [incidentStartDate, setIncidentStartDate] = useState("");
+  const [incidentEndDate, setIncidentEndDate] = useState(
+    getTodayForDateInput,
+  );
+  const [incidentRows, setIncidentRows] = useState<any[]>([]);
+  const [selectedIncidentIndexes, setSelectedIncidentIndexes] = useState<
+    number[]
+  >([]);
+  const [isLoadingIncidents, setIsLoadingIncidents] = useState(false);
+  const [incidentMessage, setIncidentMessage] = useState("");
   const [isUploadingOutside, setIsUploadingOutside] = useState(false);
   const outsideFileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    const openIncidentModal = () => setIsIncidentOpen(true);
+    window.addEventListener("roadmap:open-incident-modal", openIncidentModal);
+    return () =>
+      window.removeEventListener(
+        "roadmap:open-incident-modal",
+        openIncidentModal,
+      );
+  }, []);
+
   const handleImportOutsideForm = async (file?: File) => {
     if (!file || !employeeId) return;
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    if (
+      file.type !== "application/pdf" &&
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       window.alert("กรุณาเลือกไฟล์ PDF เท่านั้น");
       return;
     }
@@ -176,6 +212,104 @@ export default function SummarySidebar({
       setIsUploadingOutside(false);
       if (outsideFileInputRef.current) outsideFileInputRef.current.value = "";
     }
+  };
+
+  const searchIncidents = useCallback(
+    async (startDate = incidentStartDate, endDate = incidentEndDate) => {
+      const employeeCodes = (
+        allFormData.employeeCodes || [allFormData.employeeCode]
+      ).filter(Boolean);
+      if (!employeeCodes.length || !startDate || !endDate) {
+        setIncidentMessage(
+          "กรุณาเลือกวันที่เริ่มต้น วันที่สิ้นสุด และตรวจสอบรหัสพนักงาน",
+        );
+        return;
+      }
+      setIsLoadingIncidents(true);
+      setIncidentMessage("");
+      setIncidentRows([]);
+      setSelectedIncidentIndexes([]);
+      try {
+        const response = await fetch("/roadmap/api/employee-incidents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ employeeCodes, startDate, endDate }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success)
+          throw new Error(result?.error || "ไม่สามารถดึงข้อมูลบทลงโทษได้");
+        const rows = Array.isArray(result.data)
+          ? result.data
+          : Array.isArray(result.data?.data)
+            ? result.data.data
+            : [];
+        setIncidentRows(rows);
+        setIncidentMessage(
+          rows.length
+            ? `พบรายการบทลงโทษ ${rows.length} รายการ`
+            : "ไม่พบข้อมูลบทลงโทษในช่วงวันที่นี้",
+        );
+      } catch {
+        setIncidentMessage(
+          "ไม่สามารถเชื่อมต่อระบบบทลงโทษได้ กรุณาลองใหม่อีกครั้ง",
+        );
+      } finally {
+        setIsLoadingIncidents(false);
+      }
+    },
+    [
+      allFormData.employeeCode,
+      allFormData.employeeCodes,
+      incidentEndDate,
+      incidentStartDate,
+    ],
+  );
+
+  const applySelectedIncidents = () => {
+    const indexByCode: Record<string, number> = {
+      "91": 0,
+      "92": 1,
+      "93": 2,
+      "94": 3,
+      "warning 1": 4,
+      "warning letter 1": 4,
+      "warning 2": 5,
+      "warning letter 2": 5,
+      "last warning": 6,
+      "ลาป่วย / ลากิจ": 7,
+    };
+    const disciplineItems = defaultDisciplineData.disciplineItems.map(
+      (item) => ({ ...item, count: 0, detail: "" }),
+    );
+    selectedIncidentIndexes.forEach((rowIndex) => {
+      const incident = incidentRows[rowIndex];
+      const index =
+        indexByCode[
+          String(incident?.detail_case_incident ?? "")
+            .trim()
+            .toLowerCase()
+        ];
+      if (index === undefined) return;
+      const current = disciplineItems[index];
+      disciplineItems[index] = {
+        ...current,
+        count: current.count + Number(incident?.count ?? 0),
+        detail: [
+          current.detail,
+          String(
+            incident?.topic ||
+              incident?.detail_case_incident_or_discipline ||
+              "",
+          ).trim(),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      };
+    });
+    onDisciplineChange?.({
+      disciplineData: { ...defaultDisciplineData, disciplineItems },
+    });
+    setIsIncidentOpen(false);
   };
 
   const parseSalaryInput = (value: string) => {
@@ -494,6 +628,129 @@ export default function SummarySidebar({
         onClose={() => setIsOutsideOpen(false)}
         data={{ ...allFormData, evaluationType }}
       />
+      {isIncidentOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+              <div>
+                <h3 className="text-lg font-bold">ตรวจสอบบทลงโทษจากระบบ</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  เลือกช่วงวันที่ แล้วเลือกรายการที่ต้องใช้ในการประเมิน
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsIncidentOpen(false)}
+                className="rounded-lg bg-gradient-to-b from-rose-400 to-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:from-rose-500 hover:to-red-700"
+              >
+                ปิด
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-semibold">
+                  วันที่เริ่มต้น
+                  <input
+                    type="date"
+                    value={incidentStartDate}
+                    onChange={(event) => {
+                      const startDate = event.target.value;
+                      setIncidentStartDate(startDate);
+                      setIncidentRows([]);
+                      setSelectedIncidentIndexes([]);
+                      setIncidentMessage("");
+                      if (startDate && incidentEndDate)
+                        void searchIncidents(startDate, incidentEndDate);
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                  />
+                </label>
+                <label className="text-sm font-semibold">
+                  วันที่สิ้นสุด
+                  <input
+                    type="date"
+                    value={incidentEndDate}
+                    onChange={(event) => {
+                      const endDate = event.target.value;
+                      setIncidentEndDate(endDate);
+                      setIncidentRows([]);
+                      setSelectedIncidentIndexes([]);
+                      setIncidentMessage("");
+                      if (incidentStartDate && endDate)
+                        void searchIncidents(incidentStartDate, endDate);
+                    }}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                  />
+                </label>
+              </div>
+              {isLoadingIncidents && (
+                <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-700">
+                  กำลังค้นหาบทลงโทษ...
+                </p>
+              )}
+              {!isLoadingIncidents && incidentMessage && (
+                <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+                  {incidentMessage}
+                </p>
+              )}
+              {incidentRows.length > 0 && (
+                <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+                  <div className="divide-y divide-slate-100">
+                    {incidentRows.map((incident, index) => (
+                      <label
+                        key={`${index}-${incident.detail_case_incident}`}
+                        className="flex cursor-pointer gap-3 p-3 hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selectedIncidentIndexes.includes(index)}
+                          onChange={() =>
+                            setSelectedIncidentIndexes((current) =>
+                              current.includes(index)
+                                ? current.filter((item) => item !== index)
+                                : [...current, index],
+                            )
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <span className="text-sm">
+                          <span className="font-semibold">
+                            ว.{incident.detail_case_incident || "-"}
+                          </span>{" "}
+                          ·{" "}
+                          {incident.topic ||
+                            incident.detail_case_incident_or_discipline ||
+                            "-"}{" "}
+                          <span className="text-slate-500">
+                            ({incident.count ?? 0} ครั้ง)
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setIsIncidentOpen(false)}
+                className="rounded-xl bg-gradient-to-b from-rose-400 to-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-rose-500 hover:to-red-700"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={applySelectedIncidents}
+                disabled={!selectedIncidentIndexes.length}
+                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                นำรายการที่เลือกมาใช้ในการประเมิน
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

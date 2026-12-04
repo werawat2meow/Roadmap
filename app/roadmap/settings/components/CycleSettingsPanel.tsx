@@ -13,6 +13,26 @@ type CycleSettingsForm = {
   manager_lock_day: number;
 };
 
+type ManagerOption = {
+  id: string;
+  employeeCode: string;
+  name: string;
+};
+
+type SubmissionException = {
+  id: string;
+  manager_id: string;
+  expires_at: string;
+  reason: string;
+  status: string;
+  isActive?: boolean;
+  employees?: {
+    employee_code?: string;
+    first_name_th?: string;
+    last_name_th?: string;
+  } | null;
+};
+
 const defaultForm: CycleSettingsForm = {
   nomination_alert_start_day: 26,
   nomination_alert_end_day: 27,
@@ -75,6 +95,15 @@ export default function CycleSettingsPanel() {
   const [form, setForm] = useState<CycleSettingsForm>(defaultForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [managers, setManagers] = useState<ManagerOption[]>([]);
+  const [managerSearch, setManagerSearch] = useState("");
+  const [submissionExceptions, setSubmissionExceptions] = useState<
+    SubmissionException[]
+  >([]);
+  const [exceptionManagerId, setExceptionManagerId] = useState("");
+  const [exceptionExpiresAt, setExceptionExpiresAt] = useState("");
+  const [exceptionReason, setExceptionReason] = useState("");
+  const [exceptionSaving, setExceptionSaving] = useState(false);
 
   useEffect(() => {
     async function loadSettings() {
@@ -104,6 +133,56 @@ export default function CycleSettingsPanel() {
     }
 
     loadSettings();
+  }, []);
+
+  useEffect(() => {
+    async function loadSubmissionExceptions() {
+      try {
+        const [employeesRes, userAccessRes, exceptionsRes] = await Promise.all([
+          fetch("/roadmap/api/employees"),
+          fetch("/roadmap/api/user-access"),
+          fetch("/roadmap/api/settings/cycle/exceptions"),
+        ]);
+        const employeesJson = await employeesRes.json();
+        const userAccessJson = await userAccessRes.json();
+        const exceptionsJson = await exceptionsRes.json();
+
+        if (
+          employeesRes.ok &&
+          employeesJson.success &&
+          userAccessRes.ok &&
+          userAccessJson.success
+        ) {
+          const employeeById = new Map<string, { employeeCode?: string }>(
+            (employeesJson.data || []).map(
+              (employee: any): [string, { employeeCode?: string }] => [
+                employee.id,
+                employee,
+              ],
+            ),
+          );
+          setManagers(
+            (userAccessJson.data || [])
+              .filter(
+                (user: any) => user.role === "Manager" && user.employee_id,
+              )
+              .map((user: any) => ({
+                id: user.employee_id,
+                employeeCode:
+                  employeeById.get(user.employee_id)?.employeeCode || "",
+                name: user.name,
+              })),
+          );
+        }
+        if (exceptionsRes.ok && exceptionsJson.success) {
+          setSubmissionExceptions(exceptionsJson.data || []);
+        }
+      } catch (error) {
+        console.error("Load submission exceptions failed:", error);
+      }
+    }
+
+    loadSubmissionExceptions();
   }, []);
 
   const updateField = (key: keyof CycleSettingsForm, value: number) => {
@@ -136,6 +215,71 @@ export default function CycleSettingsPanel() {
       setSaving(false);
     }
   };
+
+  const handleAddSubmissionException = async () => {
+    if (!exceptionManagerId || !exceptionExpiresAt || !exceptionReason.trim()) {
+      window.alert("กรุณาระบุหัวหน้า วันหมดเขต และเหตุผล");
+      return;
+    }
+
+    setExceptionSaving(true);
+    try {
+      const res = await fetch("/roadmap/api/settings/cycle/exceptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          managerId: exceptionManagerId,
+          expiresAt: exceptionExpiresAt,
+          reason: exceptionReason.trim(),
+        }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+        window.alert(json.error || "เพิ่มสิทธิ์กรณีพิเศษไม่สำเร็จ");
+        return;
+      }
+
+      setSubmissionExceptions((current) => [json.data, ...current]);
+      setExceptionManagerId("");
+      setExceptionExpiresAt("");
+      setExceptionReason("");
+      window.alert("เพิ่มสิทธิ์ส่งคะแนนกรณีพิเศษเรียบร้อยแล้ว");
+    } catch (error) {
+      console.error("Create submission exception failed:", error);
+      window.alert("เพิ่มสิทธิ์กรณีพิเศษไม่สำเร็จ");
+    } finally {
+      setExceptionSaving(false);
+    }
+  };
+
+  const handleRevokeSubmissionException = async (id: string) => {
+    const res = await fetch("/roadmap/api/settings/cycle/exceptions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    const json = await res.json();
+
+    if (!res.ok || !json.success) {
+      window.alert(json.error || "ยกเลิกสิทธิ์กรณีพิเศษไม่สำเร็จ");
+      return;
+    }
+
+    setSubmissionExceptions((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, status: "revoked", isActive: false } : item,
+      ),
+    );
+  };
+
+  const visibleManagers = managers.filter((manager) => {
+    const keyword = managerSearch.trim().toLowerCase();
+    if (!keyword) return true;
+    return `${manager.employeeCode} ${manager.name}`
+      .toLowerCase()
+      .includes(keyword);
+  });
 
   if (loading) {
     return (
@@ -190,6 +334,131 @@ export default function CycleSettingsPanel() {
         >
           {saving ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}
         </button>
+      </div>
+
+      <div className="mt-8 rounded-3xl border border-amber-200 bg-amber-50/50 p-6">
+        <div className="mb-5">
+          <h2 className="text-xl font-bold text-slate-900">
+            สิทธิ์ส่งคะแนนกรณีพิเศษ
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            เปิดให้หัวหน้าที่ส่งล่าช้าสามารถ Submit ได้เฉพาะ Performance, Promote และ Progression ไม่รวม Probation
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <label className="text-sm font-semibold text-slate-800">
+            เลือกหัวหน้า / ผู้ประเมิน
+            <input
+              type="search"
+              value={managerSearch}
+              onChange={(event) => setManagerSearch(event.target.value)}
+              placeholder="ค้นหาชื่อหรือรหัสพนักงาน"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+            />
+            <select
+              value={exceptionManagerId}
+              onChange={(event) => setExceptionManagerId(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+            >
+              <option value="">เลือกหัวหน้า</option>
+              {visibleManagers.map((manager) => (
+                <option key={manager.id} value={manager.id}>
+                  {manager.employeeCode ? `${manager.employeeCode} - ` : ""}
+                  {manager.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm font-semibold text-slate-800">
+            อนุญาตถึงวันที่
+            <input
+              type="date"
+              value={exceptionExpiresAt}
+              onChange={(event) => setExceptionExpiresAt(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+            />
+          </label>
+
+          <label className="text-sm font-semibold text-slate-800">
+            เหตุผล
+            <input
+              type="text"
+              value={exceptionReason}
+              onChange={(event) => setExceptionReason(event.target.value)}
+              placeholder="เช่น ได้รับรายชื่อล่าช้า"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+            />
+          </label>
+        </div>
+
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={handleAddSubmissionException}
+            disabled={exceptionSaving}
+            className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:from-amber-600 hover:to-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {exceptionSaving ? "กำลังบันทึก..." : "เพิ่มสิทธิ์กรณีพิเศษ"}
+          </button>
+        </div>
+
+        <div className="mt-5 space-y-2">
+          {submissionExceptions.length === 0 ? (
+            <p className="rounded-xl bg-white p-4 text-sm text-slate-500">
+              ยังไม่มีสิทธิ์ส่งคะแนนกรณีพิเศษ
+            </p>
+          ) : (
+            submissionExceptions.map((item) => {
+              const employee = item.employees;
+              const employeeName = employee
+                ? `${employee.first_name_th || ""} ${employee.last_name_th || ""}`.trim()
+                : "ไม่พบชื่อหัวหน้า";
+              const expiresAt = new Date(item.expires_at).toLocaleDateString(
+                "th-TH",
+              );
+              const active = item.status === "active" && item.isActive !== false;
+
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-3 rounded-xl bg-white p-4 text-sm shadow-sm md:flex-row md:items-center md:justify-between"
+                >
+                  <div>
+                    <p className="font-bold text-slate-800">{employeeName}</p>
+                    <p className="mt-1 text-slate-600">
+                      ใช้ได้ถึง {expiresAt} · {item.reason}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      ประเภท: Performance / Promote / Progression
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        active
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {active ? "ใช้งานอยู่" : "ปิดแล้ว"}
+                    </span>
+                    {active && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRevokeSubmissionException(item.id)}
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                      >
+                        ปิดสิทธิ์
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     </div>
   );

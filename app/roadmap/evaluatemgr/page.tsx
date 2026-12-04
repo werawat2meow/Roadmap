@@ -141,6 +141,8 @@ export default function EvaluateMgrPage() {
   const { settings: cycleSettings } = useRoadmapCycleSettings();
   const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
   const [isNominateOpen, setIsNominateOpen] = useState(false);
+  const [hasLateSubmissionAccess, setHasLateSubmissionAccess] =
+    useState(false);
 
   const [pendingEvaluations, setPendingEvaluations] = useState<
     EvaluatemgrRecord[]
@@ -170,6 +172,30 @@ export default function EvaluateMgrPage() {
   );
   const [compareRecords, setCompareRecords] = useState<EvaluatemgrRecord[]>([]);
   useRoadmapPageLog("Evaluate MGR");
+
+  useEffect(() => {
+    if (!reviewerId) return;
+
+    let cancelled = false;
+    fetch(
+      `/roadmap/api/settings/cycle/exceptions?managerId=${encodeURIComponent(
+        reviewerId,
+      )}`,
+    )
+      .then((response) => response.json())
+      .then((data) => {
+        if (!cancelled) {
+          setHasLateSubmissionAccess(data?.success === true && data.hasAccess === true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setHasLateSubmissionAccess(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewerId]);
 
   const fetchPendingEvaluations = useCallback(async () => {
     if (!reviewerId) return;
@@ -362,7 +388,15 @@ export default function EvaluateMgrPage() {
   );
 
   const isCycleEvaluation = selectedFormType !== "Probation";
-  const isFormLocked = isCycleEvaluation && cycleInfo.isManagerLocked;
+  const isLateSubmissionEligible = [
+    "Performance",
+    "Promote",
+    "Progression",
+  ].includes(selectedFormType);
+  const isFormLocked =
+    isCycleEvaluation &&
+    cycleInfo.isManagerLocked &&
+    !(isLateSubmissionEligible && hasLateSubmissionAccess);
 
   const sendEvaluationPayload = async (status: "Draft" | "Submitted") => {
     if (!reviewerId || !selectedEvaluation) return;
@@ -579,6 +613,7 @@ export default function EvaluateMgrPage() {
   const renderForm = () => (
     <EvaluationForm
       formType={selectedFormType}
+      readOnly={isReadOnly}
       employeeLevel={employee?.level}
       companyGround={companyGround}
       departmentGround={departmentGround}

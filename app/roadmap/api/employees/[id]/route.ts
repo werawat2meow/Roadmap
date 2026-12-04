@@ -20,24 +20,27 @@ export async function GET(
     last_name_en,
     nick_name,
     status,
+    employee_status_id,
+    probation_status,
+    confirmation_date,
     hire_date,
     employee_photo_url,
     branch_id,
     department_id,
     division_id,
     unit_id,
+    position_level_id,
     branches(branch_name),
     departments(department_name),
     divisions(division_name),
     units(unit_name),
+    position_levels(level_code, level_name),
     positions(
-      position_name,
-      position_level_mappings(
-        position_levels(
-          level_name,
-          level_code
-        )
-      )
+      position_name
+    ),
+    employee_statuses:employee_statuses!employees_employee_status_id_fkey(
+      status_code,
+      status_name
     )
   `,
     )
@@ -58,6 +61,26 @@ export async function GET(
   }
 
   const emp = data as any;
+  const { data: legacyCodeRows, error: legacyCodeError } = await supabaseAdmin
+    .from("employee_legacy_codes")
+    .select("legacy_code")
+    .eq("employee_id", id)
+    .order("created_at", { ascending: true });
+
+  if (legacyCodeError) {
+    return NextResponse.json(
+      { success: false, error: legacyCodeError.message },
+      { status: 500 },
+    );
+  }
+
+  const legacyCodes = (legacyCodeRows || [])
+    .map((row: any) => String(row.legacy_code || "").trim())
+    .filter(Boolean);
+  const employeeCodes = [
+    ...new Set([String(emp.employee_code || "").trim(), ...legacyCodes]),
+  ].filter(Boolean);
+
   const { data: compensationData, error: compensationError } =
     await supabaseAdmin
       .from("employee_compensations")
@@ -78,19 +101,15 @@ export async function GET(
     compensationData?.[0]?.base_salary !== undefined
       ? Number(compensationData[0].base_salary)
       : 0;
-  const positionLevel =
-    emp.positions?.position_level_mappings?.find(
-      (mapping: any) => mapping?.is_default,
-    )?.position_levels ||
-    emp.positions?.position_level_mappings?.[0]?.position_levels;
-
-  // const level = positionLevel?.level_code || positionLevel?.level_name || "";
+  const positionLevel = emp.position_levels;
 
   return NextResponse.json({
     success: true,
     data: {
       id: emp.id,
       employeeCode: emp.employee_code,
+      employeeCodes,
+      legacyCodes,
       email: emp.email ?? "",
       name: `${emp.first_name_th || ""} ${emp.last_name_th || ""}`.trim(),
       firstNameEn: emp.first_name_en || "",
@@ -113,7 +132,11 @@ export async function GET(
       currentSalary,
       level: positionLevel?.level_code || "",
       status: emp.status || "Active",
+      employeeStatusCode: emp.employee_statuses?.status_code ?? null,
+      employeeStatusName: emp.employee_statuses?.status_name ?? null,
       hireDate: emp.hire_date || null,
+      probationStatus: emp.probation_status ?? null,
+      confirmationDate: emp.confirmation_date ?? null,
     },
   });
 }

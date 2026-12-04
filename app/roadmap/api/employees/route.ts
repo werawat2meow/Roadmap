@@ -23,16 +23,15 @@ export async function GET() {
       department_id,
       division_id,
       unit_id,
+      position_level_id,
       employee_photo_url,
       branches(branch_name),
       departments(department_name),
       divisions(division_name),
       units(unit_name),
+      position_levels(level_code, level_name),
       positions(
-        position_name,
-        position_level_mappings(
-          position_levels(level_code)
-        )
+        position_name
       )
     `,
     )
@@ -46,13 +45,7 @@ export async function GET() {
   }
 
   const mapped = (data || []).map((item: any) => {
-    const positionLevel =
-      item.positions?.position_level_mappings?.find(
-        (m: any) => m.position_levels,
-      )?.position_levels?.level_code ||
-      item.positions?.position_level_mappings?.[0]?.position_levels
-        ?.level_code ||
-      "";
+    const positionLevel = item.position_levels?.level_code || "";
 
     return {
       id: item.id,

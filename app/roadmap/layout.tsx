@@ -13,6 +13,7 @@ const routePermissionMap: { [key: string]: string } = {
   "/roadmap/evaluate": "Evaluate HR",
   "/roadmap/evaluatemgr": "Evaluate MGR",
   "/roadmap/reports": "Reports",
+  "/roadmap/evaluation-history": "Evaluation History",
   "/roadmap/executive": "Management",
   "/roadmap/checklist": "Checklist",
   "/roadmap/present": "Present",

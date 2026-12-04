@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { swalSuccess, swalError } from "../../../components/Swal";
-import { Check, Crown, Banknote, FileSearch, X } from "lucide-react";
+import { Check, Crown, Banknote, FileSearch, History, X } from "lucide-react";
 import {
   Shield,
   ShieldCheck,
@@ -38,6 +38,7 @@ const menuIconMap: Record<string, typeof LayoutDashboard> = {
   "Evaluate MGR": ClipboardCheck,
   Settings: Settings,
   Reports: BarChart3,
+  "Evaluation History": History,
   Checklist: ClipboardCheck,
   Present: FileSearch,
   Executive: Crown,
@@ -51,6 +52,7 @@ const menuIconStyles: Record<string, string> = {
   "Evaluate MGR": "text-orange-700",
   Settings: "text-rose-700",
   Reports: "text-blue-700",
+  "Evaluation History": "text-slate-700",
   Checklist: "text-emerald-700",
   Present: "text-indigo-700",
   Executive: "text-violet-700",
@@ -64,6 +66,7 @@ const menuIconBgStyles: Record<string, string> = {
   "Evaluate MGR": "bg-orange-100",
   Settings: "bg-rose-100",
   Reports: "bg-blue-100",
+  "Evaluation History": "bg-slate-100",
   Checklist: "bg-emerald-100",
   Present: "bg-indigo-100",
   Executive: "bg-violet-100",

@@ -15,5 +15,12 @@ export default function EvaluationPreviewModal({
 }: EvaluationPreviewModalProps) {
   if (!open || !data) return null;
 
-  return <ReportPreviewModal isOpen={open} onClose={onClose} data={data} />;
+  return (
+    <ReportPreviewModal
+      isOpen={open}
+      onClose={onClose}
+      data={data}
+      compactPrint
+    />
+  );
 }

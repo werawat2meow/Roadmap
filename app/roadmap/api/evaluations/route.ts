@@ -268,6 +268,7 @@ export async function POST(req: Request) {
     }
   }
 
+  const cycleSettings = await getRoadmapCycleSettings();
   let evaluationTypeId = requestedTypeId || null;
   if (!evaluationTypeId) {
     try {
@@ -293,11 +294,96 @@ export async function POST(req: Request) {
     );
   }
 
+  let evaluationTypeName = String(requestedTypeName || "").trim();
+  if (!evaluationTypeName) {
+    const { data: typeRow, error: typeNameError } = await supabaseAdmin
+      .from("rm_evaluation_types")
+      .select("name")
+      .eq("id", evaluationTypeId)
+      .maybeSingle();
+
+    if (typeNameError) {
+      return NextResponse.json(
+        { success: false, error: typeNameError.message },
+        { status: 500 },
+      );
+    }
+
+    evaluationTypeName = String(typeRow?.name || "").trim();
+  }
+
+  if (evaluationTypeName.toLowerCase() !== "probation") {
+    const { data: employee, error: employeeError } = await supabaseAdmin
+      .from("employees")
+      .select(
+        "employee_statuses:employee_statuses!employees_employee_status_id_fkey(status_code)",
+      )
+      .eq("id", employeeId)
+      .maybeSingle();
+
+    if (employeeError) {
+      return NextResponse.json(
+        { success: false, error: employeeError.message },
+        { status: 500 },
+      );
+    }
+
+    const isPermanentEmployee =
+      employee?.employee_statuses?.[0]?.status_code?.toUpperCase() === "ACTIVE";
+
+    if (!isPermanentEmployee) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "พนักงานยังไม่เป็นพนักงานประจำ จึงประเมินได้เฉพาะ Probation",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
+  const isLateSubmissionEligible = [
+    "performance",
+    "promote",
+    "progression",
+  ].includes(evaluationTypeName.toLowerCase());
+
+  if (status === "Submitted" && isLateSubmissionEligible) {
+    const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
+
+    if (cycleInfo.isManagerLocked) {
+      const { data: exception, error: exceptionError } = await supabaseAdmin
+        .from("rm_cycle_submission_exceptions")
+        .select("id")
+        .eq("manager_id", evaluatorId)
+        .eq("status", "active")
+        .gte("expires_at", new Date().toISOString())
+        .limit(1)
+        .maybeSingle();
+
+      if (exceptionError) {
+        return NextResponse.json(
+          { success: false, error: exceptionError.message },
+          { status: 500 },
+        );
+      }
+
+      if (!exception) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "ระบบปิดรับผลการประเมินประจำรอบแล้ว และยังไม่มีสิทธิ์ส่งคะแนนกรณีพิเศษ",
+          },
+          { status: 403 },
+        );
+      }
+    }
+  }
+
   const isManagerSubmitting = body.status === "Submitted";
   // ถ้ากด Submit ให้เป็น In_Review ไว้ก่อน จนกว่าจะตรวจพบว่าทุกคนกดครบแล้ว
   const isNomination = body.status === "Nominated";
-
-  const cycleSettings = await getRoadmapCycleSettings();
 
   if (isNomination) {
     const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);

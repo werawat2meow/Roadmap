@@ -351,7 +351,7 @@ export default function EvaluationHistoryPanel({
 
     filteredRows.forEach((row, index) => {
       worksheet.addRow([
-        index + 1,
+        row.evaluationCount ?? 1,
         row.employeeId || "",
         row.requesterName || "",
         row.department || "",

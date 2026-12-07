@@ -66,6 +66,18 @@ type HistoryRecord = {
   }>;
 };
 
+function formatEvaluationMonth(value?: string | null) {
+  if (!value) return "";
+
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month || month < 1 || month > 12) return "";
+
+  return new Intl.DateTimeFormat("th-TH", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+}
+
 export default function EvaluateEmployeePage() {
   const { id } = useParams();
   const searchParams = useSearchParams();
@@ -806,6 +818,13 @@ export default function EvaluateEmployeePage() {
     return <p className="p-6 text-slate-600">ไม่พบข้อมูลพนักงาน</p>;
   }
 
+  const selectedEvaluation =
+    evaluationHistory.find((record) => record.id === editingEvaluationId) ||
+    evaluationHistory.find((record) => record.id === urlEvaluationId);
+  const evaluationMonth = formatEvaluationMonth(
+    selectedEvaluation?.extra_data?.evaluation_month,
+  );
+
   return (
     <div className="p-4 md:p-8 bg-gray-100 min-h-screen">
       {saveNotification && (
@@ -881,6 +900,12 @@ export default function EvaluateEmployeePage() {
           }}
         />
       </div>
+
+      {evaluationMonth && (
+        <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800">
+          รอบประเมิน: {evaluationMonth}
+        </div>
+      )}
 
       <EmployeeInfoCard
         employee={employee}

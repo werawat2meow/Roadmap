@@ -385,6 +385,13 @@ export async function POST(req: Request) {
   // ถ้ากด Submit ให้เป็น In_Review ไว้ก่อน จนกว่าจะตรวจพบว่าทุกคนกดครบแล้ว
   const isNomination = body.status === "Nominated";
 
+  if (isNomination && !body.extra_data?.evaluation_month) {
+    return NextResponse.json(
+      { success: false, error: "กรุณาระบุเดือนที่ต้องการประเมิน" },
+      { status: 400 },
+    );
+  }
+
   if (isNomination) {
     const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
 

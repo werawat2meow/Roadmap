@@ -25,6 +25,9 @@ type ProbationAlert = {
 type NominatedEvaluation = {
   id: string;
   employee_id: string;
+  extra_data?: {
+    evaluation_month?: string | null;
+  } | null;
   evaluationType?:
     | "Performance"
     | "Promote"
@@ -41,6 +44,18 @@ type NominatedEvaluation = {
     confirmationDate?: string | null;
   } | null;
 };
+
+function formatEvaluationMonth(value?: string | null) {
+  if (!value) return "";
+
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month || month < 1 || month > 12) return "";
+
+  return new Intl.DateTimeFormat("th-TH", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+}
 
 export default function EmployeePage() {
   const [showGuide, setShowGuide] = useState(false);
@@ -62,6 +77,7 @@ export default function EmployeePage() {
   const [pageWindowStart, setPageWindowStart] = useState<number | null>(null);
   const [probationAlerts, setProbationAlerts] = useState<ProbationAlert[]>([]);
   const [showProbationAlert, setShowProbationAlert] = useState(false);
+  const [probationAlertSearch, setProbationAlertSearch] = useState("");
   const { settings: cycleSettings } = useRoadmapCycleSettings();
   const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
   const [isSendingAlert, setIsSendingAlert] = useState(false);
@@ -73,6 +89,14 @@ export default function EmployeePage() {
   const [showNominatedBanner, setShowNominatedBanner] = useState<boolean>(true);
   const [isNominationPickerOpen, setIsNominationPickerOpen] = useState(false);
   useRoadmapPageLog("Employee");
+  const filteredProbationAlerts = probationAlerts.filter((alert) => {
+    const keyword = probationAlertSearch.trim().toLowerCase();
+    if (!keyword) return true;
+    return (
+      alert.name.toLowerCase().includes(keyword) ||
+      alert.employeeCode.toLowerCase().includes(keyword)
+    );
+  });
 
   useEffect(() => {
     async function checkNominatedList() {
@@ -545,6 +569,9 @@ export default function EmployeePage() {
 
                 const evaluationType =
                   evaluation.evaluationType || "Performance";
+                const evaluationMonth = formatEvaluationMonth(
+                  evaluation.extra_data?.evaluation_month,
+                );
 
                 return (
                   <Link
@@ -563,9 +590,16 @@ export default function EmployeePage() {
                       </p>
                     </div>
 
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-                      {evaluationType}
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
+                        {evaluationType}
+                      </span>
+                      {evaluationMonth && (
+                        <span className="text-xs font-semibold text-slate-500">
+                          รอบประเมิน: {evaluationMonth}
+                        </span>
+                      )}
+                    </div>
                   </Link>
                 );
               })}
@@ -648,9 +682,27 @@ export default function EmployeePage() {
                     </button>
                   </div>
 
+                  {/* Search Section */}
+                  <div className="mt-4">
+                    <input
+                      type="search"
+                      value={probationAlertSearch}
+                      onChange={(event) =>
+                        setProbationAlertSearch(event.target.value)
+                      }
+                      placeholder="ค้นหาชื่อหรือรหัสพนักงาน..."
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </div>
+
                   {/* List Section */}
                   <div className="mt-5 space-y-3 max-h-[60vh] overflow-y-auto pr-1">
-                    {probationAlerts.map((alert) => {
+                    {filteredProbationAlerts.length === 0 && (
+                      <div className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                        ไม่พบพนักงานที่ค้นหา
+                      </div>
+                    )}
+                    {filteredProbationAlerts.map((alert) => {
                       const isOverdue = alert.daysToThreshold < 0;
                       return (
                         <Link

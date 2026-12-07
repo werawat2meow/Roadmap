@@ -400,6 +400,10 @@ export default function EmployeeImportActions({ onImported }) {
                             <span className="text-emerald-700">
                               {preview.completed
                                 ? `นำเข้าสำเร็จ (${row.employeeCode})`
+                                : row.action === "UPDATE"
+                                  ? "ผ่าน — จะอัปเดตข้อมูลพนักงานเดิม"
+                                  : row.action === "CREATE"
+                                    ? "ผ่าน — จะสร้างพนักงานใหม่"
                                 : row.incomplete
                                   ? "ผ่าน — เติมข้อมูลองค์กรภายหลัง"
                                   : "ผ่าน"}

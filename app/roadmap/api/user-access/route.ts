@@ -65,6 +65,7 @@ async function getPortalRoadmapAccounts() {
           id,
           first_name_th,
           last_name_th,
+          nick_name,
           email
         )
       `)
@@ -162,6 +163,7 @@ export async function GET() {
         user_account_id: account.id,
         employee_id: account.employee_id ?? null,
         name: displayName,
+        nickname: employee?.nick_name || "",
         email: employee?.email || "",
         role: access?.role || "ยังไม่กำหนด",
         menus: normalizeMenus(configuredMenus),

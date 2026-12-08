@@ -1978,6 +1978,11 @@ export default function EmployeesPage() {
           "true"
         );
 
+        params.set(
+          "exclude_employee_codes",
+          "9999999"
+        );
+
         if (debouncedSearch) {
           params.set(
             "search",

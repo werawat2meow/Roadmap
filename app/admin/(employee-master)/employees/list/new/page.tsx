@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useMemo,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -24,7 +23,6 @@ const paths: Record<string, string> = {
   employeeStatuses: "employee-statuses",
   branches: "branches",
   departments: "departments",
-  links: "branch-departments",
   divisions: "divisions",
   units: "units",
   positions: "positions",
@@ -81,8 +79,9 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
         const scoped = ["titles", "genders"].includes(key)
           ? ""
           : "&scope_context=ems.employees";
+        const statusFilter = key === "employeeStatuses" ? "&status=active" : "";
         const response = await fetch(
-          `/api/admin/${path}?all=true&status=active${scoped}`,
+          `/api/admin/${path}?all=true${statusFilter}${scoped}`,
         );
         const json = await response.json();
         if (!response.ok || !json.success)
@@ -95,7 +94,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
           const totalPages = json.pagination?.totalPages || 1;
           for (let page = 2; page <= totalPages; page++) {
             const nextResponse = await fetch(
-              `/api/admin/${path}?page=${page}&status=active${scoped}`,
+              `/api/admin/${path}?page=${page}${statusFilter}${scoped}`,
             );
             const nextJson = await nextResponse.json();
             if (!nextResponse.ok || !nextJson.success)
@@ -158,22 +157,9 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     };
   }, [employeeId]);
 
-  const departments = useMemo(
-    () =>
-      (lists.departments || []).filter((item) =>
-        (lists.links || []).some(
-          (link) =>
-            link.branch_id === form.branch_id && link.department_id === item.id,
-        ),
-      ),
-    [lists, form.branch_id],
-  );
-  const divisions = (lists.divisions || []).filter(
-    (item) => item.department_id === form.department_id,
-  );
-  const units = (lists.units || []).filter(
-    (item) => item.division_id === form.division_id,
-  );
+  const departments = lists.departments || [];
+  const divisions = lists.divisions || [];
+  const units = lists.units || [];
   const levels = (lists.levels || []).filter((item: Item) =>
     /^P\d+$/i.test(item.level_code || ""),
   );
@@ -195,11 +181,6 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     setForm((old) => ({
       ...old,
       [name]: value,
-      ...(name === "branch_id"
-        ? { department_id: "", division_id: "", unit_id: "" }
-        : {}),
-      ...(name === "department_id" ? { division_id: "", unit_id: "" } : {}),
-      ...(name === "division_id" ? { unit_id: "" } : {}),
       ...(name === "position_id" ? { new_position_name: "" } : {}),
     }));
   }

@@ -7,6 +7,7 @@ type Employee = {
   id: string;
   employeeCode: string;
   name: string;
+  nickname: string;
   department: string;
   role: string;
 };
@@ -87,6 +88,7 @@ export default function NominateEmployeeModal({
     const searchableText = [
       emp.employeeCode,
       emp.name,
+      emp.nickname,
       emp.department,
       emp.role,
     ]
@@ -203,6 +205,9 @@ export default function NominateEmployeeModal({
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                     <span className="font-bold">เลือกแล้ว:</span>{" "}
                     {selectedEmployee.employeeCode} - {selectedEmployee.name}
+                    {selectedEmployee.nickname
+                      ? ` (ชื่อเล่น: ${selectedEmployee.nickname})`
+                      : ""}
                   </div>
                 )}
 
@@ -230,6 +235,11 @@ export default function NominateEmployeeModal({
                             <p className="text-sm font-bold text-slate-800">
                               {emp.employeeCode} - {emp.name}
                             </p>
+                            {emp.nickname && (
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                ชื่อเล่น: {emp.nickname}
+                              </p>
+                            )}
                             <p className="mt-1 text-xs text-slate-500">
                               {emp.department || "-"} / {emp.role || "-"}
                             </p>

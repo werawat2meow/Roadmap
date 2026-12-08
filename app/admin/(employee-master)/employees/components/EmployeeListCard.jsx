@@ -54,6 +54,9 @@ export default function EmployeeListCard({
                       )}
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900">{name}</div>
+                        {employee.nickname_th && (
+                          <div className="text-xs text-slate-500">ชื่อเล่น: {employee.nickname_th}</div>
+                        )}
                         <div className="text-xs text-slate-500">{employee.employee_code || "-"}</div>
                       </div>
                     </div>

@@ -11,6 +11,7 @@ export async function GET() {
       email,
       first_name_th,
       last_name_th,
+      nick_name,
       first_name_en,
       last_name_en,
       probation_status,
@@ -52,6 +53,8 @@ export async function GET() {
       employeeCode: item.employee_code,
       email: item.email ?? "",
       name: `${item.first_name_th || ""} ${item.last_name_th || ""}`.trim(),
+      nickName: item.nick_name || "",
+      nickname: item.nick_name || "",
       firstNameEn: item.first_name_en || "",
       lastNameEn: item.last_name_en || "",
       avatar:

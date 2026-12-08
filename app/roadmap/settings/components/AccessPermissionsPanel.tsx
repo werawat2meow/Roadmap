@@ -17,6 +17,7 @@ import {
 type User = {
   id: string;
   name: string;
+  nickname: string;
   email: string;
   role: "Admin" | "Manager" | "Management" | "ยังไม่กำหนด";
   menus: string[];
@@ -281,7 +282,9 @@ export default function AccessPermissionsPanel({
     if (!keyword) return users;
 
     return users.filter((user) =>
-      `${user.name} ${user.email}`.toLowerCase().includes(keyword),
+      `${user.name} ${user.nickname} ${user.email}`
+        .toLowerCase()
+        .includes(keyword),
     );
   }, [users, searchText]);
 
@@ -422,6 +425,11 @@ export default function AccessPermissionsPanel({
                       <p className="text-sm font-semibold text-slate-900">
                         {user.name}
                       </p>
+                      {user.nickname && (
+                        <p className="text-xs text-slate-500">
+                          ชื่อเล่น: {user.nickname}
+                        </p>
+                      )}
                       <p className="text-xs text-slate-500">{user.email}</p>
                     </div>
                   </div>

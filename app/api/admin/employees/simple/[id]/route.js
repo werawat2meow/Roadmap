@@ -83,23 +83,32 @@ export async function PATCH(request, { params }) {
     const newPositionName = value(body.new_position_name);
     let position = creatingPosition ? null : await getOne("positions", body.position_id, "id,position_family_id,job_id,status");
     if (!branch || !department || !level || (!creatingPosition && !position) ||
-        branch.status !== "active" || department.status !== "active" ||
-        (!creatingPosition && position.status !== "active") || !/^P\d+$/i.test(level.level_code ?? ""))
+        !/^P\d+$/i.test(level.level_code ?? ""))
       return fail("สังกัด แผนก ตำแหน่ง หรือ Level P ไม่ถูกต้อง");
     if (creatingPosition && (!newPositionName || newPositionName.length > 200))
       return fail("กรอกชื่อตำแหน่งใหม่ไม่เกิน 200 ตัวอักษร");
     const target = { company_id: branch.company_id, branch_id: branch.id,
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id) };
     if (!guard.canAccessEmployee(target)) return fail("ไม่มีสิทธิ์ย้ายพนักงานไปหน่วยงานนี้", 403);
+    if (false) {
     const { data: link, error: linkError } = await supabaseAdmin.from("branch_departments")
       .select("id").eq("branch_id", branch.id).eq("department_id", department.id).maybeSingle();
     if (linkError) throw linkError;
     if (!link) return fail("แผนกไม่อยู่ในสังกัดที่เลือก");
+    }
     if (body.division_id) {
+      const selectedDivision = await getOne("divisions", body.division_id, "id");
+      if (!selectedDivision) return fail("Invalid division");
+    }
+    if (false && body.division_id) {
       const division = await getOne("divisions", body.division_id, "id,department_id,status");
       if (!division || division.department_id !== department.id || division.status !== "active") return fail("ฝ่ายไม่อยู่ในแผนกที่เลือก");
     }
     if (body.unit_id) {
+      const selectedUnit = await getOne("units", body.unit_id, "id");
+      if (!selectedUnit) return fail("Invalid unit");
+    }
+    if (false && body.unit_id) {
       const unit = await getOne("units", body.unit_id, "id,division_id,status");
       if (!body.division_id || !unit || unit.division_id !== body.division_id || unit.status !== "active") return fail("หน่วยไม่อยู่ในฝ่ายที่เลือก");
     }

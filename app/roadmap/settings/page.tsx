@@ -59,6 +59,7 @@ type User = {
   userAccountId: string;
   employeeId?: string | null;
   name: string;
+  nickname: string;
   email: string;
   role: "Admin" | "Manager" | "Management" | "ยังไม่กำหนด";
   menus: string[];
@@ -521,6 +522,7 @@ export default function SettingsPage() {
               userAccountId: item.user_account_id,
               employeeId: item.employee_id ?? null,
               name: item.name || item.user_account_id,
+              nickname: item.nickname ?? "",
               email: item.email ?? "",
               role: item.role ?? "ยังไม่กำหนด",
               menus: item.menus ?? ["Overview", "Employee", "Evaluate HR"],
@@ -683,6 +685,7 @@ export default function SettingsPage() {
               selectedUser ?? {
                 id: "",
                 name: "",
+                nickname: "",
                 email: "",
                 role: "ยังไม่กำหนด",
                 menus: [],

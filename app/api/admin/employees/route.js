@@ -1793,6 +1793,13 @@ export async function GET(req) {
       "status"
     );
 
+    const excludedEmployeeCodes = String(
+      searchParams.get("exclude_employee_codes") || ""
+    )
+      .split(",")
+      .map((code) => code.trim())
+      .filter(Boolean);
+
     const employeeStatusId = getFilterValue(
       searchParams,
       "employee_status_id"
@@ -1943,6 +1950,10 @@ export async function GET(req) {
       let query = inputQuery;
 
       query = query.eq("is_deleted", false);
+
+      for (const employeeCode of excludedEmployeeCodes) {
+        query = query.neq("employee_code", employeeCode);
+      }
 
       if (search) {
         query = query.or(

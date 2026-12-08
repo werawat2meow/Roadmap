@@ -16,6 +16,7 @@ type ProbationAlert = {
   employeeId: string;
   employeeCode: string;
   name: string;
+  nickname?: string;
   hireDate: string;
   threshold: number;
   daysSinceHire: number;
@@ -94,6 +95,7 @@ export default function EmployeePage() {
     if (!keyword) return true;
     return (
       alert.name.toLowerCase().includes(keyword) ||
+      (alert.nickname || "").toLowerCase().includes(keyword) ||
       alert.employeeCode.toLowerCase().includes(keyword)
     );
   });
@@ -226,6 +228,7 @@ export default function EmployeePage() {
           employeeId: employee.id,
           employeeCode: employee.employeeCode,
           name: employee.name,
+          nickname: employee.nickName,
           hireDate: employee.hireDate,
           threshold,
           daysSinceHire,
@@ -269,6 +272,7 @@ export default function EmployeePage() {
                 employeeId: employee.id,
                 employeeCode: employee.employeeCode,
                 name: employee.name,
+                nickname: employee.nickName,
                 hireDate: employee.hireDate,
                 threshold,
                 daysSinceHire,
@@ -381,9 +385,10 @@ export default function EmployeePage() {
   const filteredEmployees = useMemo(() => {
     return employees
       .filter((employee) => {
-        const matchesSearch = employee.name
+        const keyword = searchTerm.toLowerCase();
+        const matchesSearch = `${employee.name} ${employee.nickName || ""}`
           .toLowerCase()
-          .includes(searchTerm.toLowerCase());
+          .includes(keyword);
         const matchesBranch = filters.branch
           ? employee.branch === filters.branch
           : true;
@@ -721,6 +726,11 @@ export default function EmployeePage() {
                               <span className="font-semibold text-slate-800 text-base group-hover:text-slate-900">
                                 {alert.name}
                               </span>
+                              {alert.nickname && (
+                                <span className="text-xs text-slate-500">
+                                  ชื่อเล่น: {alert.nickname}
+                                </span>
+                              )}
                               <span className="text-xs font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">
                                 {alert.employeeCode}
                               </span>

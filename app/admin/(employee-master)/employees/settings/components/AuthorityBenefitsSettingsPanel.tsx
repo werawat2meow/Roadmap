@@ -324,7 +324,7 @@ export default function AuthorityBenefitsSettingsPanel({ activeTab, onChange }: 
                 <p className="mt-1 text-xs text-slate-600">เลือกเฉพาะ Level ที่องค์กรใช้งาน ตารางด้านล่างจะแสดงตามที่เลือก</p>
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
-                <button type="button" onClick={() => setSelectedLevelIds(orderedLevels.map((level) => level.id))} className="cursor-pointer rounded-lg bg-white px-3 py-2 font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50">เลือกทั้งหมด</button>
+                <button type="button" onClick={() => setSelectedLevelIds(orderedLevels.map((level) => level.id))} className="cursor-pointer rounded-lg bg-gradient-to-r from-blue-500 to-indigo-600 px-3 py-2 font-semibold text-white shadow-sm transition hover:from-blue-600 hover:to-indigo-700">เลือกทั้งหมด</button>
                 <button type="button" onClick={() => setSelectedLevelIds([])} className="cursor-pointer rounded-lg bg-gradient-to-r from-amber-400 to-yellow-500 px-3 py-2 font-semibold text-amber-950 shadow-sm transition hover:from-amber-500 hover:to-yellow-600">ล้างทั้งหมด</button>
                 <button type="button" onClick={() => void saveSelectedLevels()} disabled={saving} className="cursor-pointer rounded-lg bg-gradient-to-r from-emerald-500 to-green-700 px-3 py-2 font-semibold text-white shadow-sm transition hover:from-emerald-600 hover:to-green-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "กำลังบันทึก..." : "บันทึก Level ที่ใช้งาน"}</button>
               </div>

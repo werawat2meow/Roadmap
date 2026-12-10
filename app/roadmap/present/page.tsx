@@ -10,6 +10,7 @@ type PresentRecord = {
   employeeCode: string;
   employeeName: string;
   nickname?: string;
+  employeePhotoUrl?: string | null;
   company?: string;
   branchCode?: string;
   branchName?: string;
@@ -232,7 +233,7 @@ export default function PresentPage() {
 
   return (
     <div className="present-root min-h-screen p-6 text-slate-900 lg:p-10">
-      <style jsx global>{`@media print { @page { margin: 0; } body { margin: 0; } body * { visibility: hidden; } .present-root { min-height: 0 !important; padding: 0 !important; } .present-print-area, .present-print-area * { visibility: visible; } .present-print-area { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .present-toolbar, .present-list { display: none !important; } .present-page { min-height: 0 !important; height: auto !important; break-after: auto; page-break-after: auto; box-shadow: none !important; margin: 0 !important; } .present-page:not(:last-child) { break-after: page; page-break-after: always; } }`}</style>
+      <style jsx global>{`@media print { @page { margin: 0; } body { margin: 0; } body * { visibility: hidden; } .present-root { min-height: 0 !important; padding: 0 !important; } .present-print-area, .present-print-area * { visibility: visible; } .present-print-area { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .present-toolbar, .present-list { display: none !important; } .present-page { min-height: 0 !important; height: auto !important; break-after: auto; page-break-after: auto; box-shadow: none !important; margin: 0 !important; } .present-page:not(:last-child) { break-after: page; page-break-after: always; } .present-final-page { padding: 16px !important; } .present-final-page > section { margin-bottom: 8px !important; } .present-final-signatures { margin-top: 24px !important; } }`}</style>
       <div className="present-toolbar mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-4xl font-black">Present</h1>
@@ -349,7 +350,7 @@ function PrePresentDocument({ record, categories, benefitCategories, level, over
         <section className="mt-2 rounded-xl border border-slate-300 bg-white p-4">
           <div className="mb-3 border-b border-slate-200 pb-2 text-sm font-black text-slate-900">ข้อมูลพนักงาน</div>
           <div className="grid grid-cols-[100px_1fr] gap-4">
-            <div className="flex h-24 items-center justify-center rounded-2xl border border-slate-300 bg-slate-100 text-3xl font-black text-slate-300">{record.employeeName.slice(0, 1)}</div>
+            <div className="flex h-24 items-center justify-center overflow-hidden rounded-2xl border border-slate-300 bg-slate-100 text-3xl font-black text-slate-300">{record.employeePhotoUrl ? <img src={record.employeePhotoUrl} alt={record.employeeName} className="h-full w-full object-cover" /> : record.employeeName.slice(0, 1)}</div>
             <div className="grid grid-cols-[120px_1fr] gap-y-1 text-xs"><b>ชื่อ - นามสกุล</b><span>{record.employeeName} {record.nickname ? `(${record.nickname})` : ""}</span><b>ตำแหน่ง</b><span>{record.position}</span><b>วันเริ่มงาน</b><span>{dateText}</span><b>อายุงาน</b><span>{formatServiceDuration(record.hireDate)}</span><b>แผนก</b><span>{record.department}</span><b>ระดับ</b><span>{record.level}</span></div>
           </div>
         </section>
@@ -368,28 +369,43 @@ function PresentDocument({ record, categories, level, presentType, overrides }: 
   const visibleCategories = categories.filter((category) => {
     if (!level) return false;
     const categoryRule = category.levelRules?.find((item) => item.position_level_id === level.id);
-    if (categoryRule) return categoryRule.is_allowed;
-    return category.authorities.some((authority) => authority.rules.some((rule) => rule.position_level_id === level.id && rule.is_allowed));
+    if (categoryRule && !categoryRule.is_allowed) return false;
+    const hasAllowedAuthority = category.authorities.some((authority) => {
+      const authorityRule = authority.rules.find((rule) => rule.position_level_id === level.id);
+      return (authorityRule || categoryRule)?.is_allowed === true;
+    });
+    return presentType === "final" ? hasAllowedAuthority : categoryRule ? categoryRule.is_allowed : hasAllowedAuthority;
   });
 
   const renderCategory = (category: AuthorityCategory) => (
-    <section key={category.id} className="mb-4">
-      <div className="bg-slate-900 px-3 py-2 text-sm font-bold text-white">{category.category_code} {category.category_name}</div>
+    <section key={category.id} className="mb-4 break-inside-avoid page-break-inside-avoid">
+      <div className="bg-slate-900 px-3 py-2 text-sm font-bold text-white">{category.category_name}</div>
       <div className="grid grid-cols-[1fr_72px_1fr] bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-700"><span>ข้อ / รายการอำนาจ</span><span className="text-center">ได้รับสิทธิ์</span><span>ขอบเขต / เงื่อนไข</span></div>
       {category.authorities.map((authority, index) => {
         const explicitRule = level ? authority.rules.find((item) => item.position_level_id === level.id) : undefined;
         const categoryRule = level ? category.levelRules?.find((item) => item.position_level_id === level.id) : undefined;
         const rule = explicitRule || categoryRule;
         const detail = [rule?.scope_text, rule?.condition_text, rule?.limit_amount != null ? `${rule.limit_amount.toLocaleString()} ${rule.limit_unit || ""}` : ""].filter(Boolean).join(" · ");
-        return <div key={authority.id} className="grid grid-cols-[1fr_72px_1fr] border-b border-slate-200 px-3 py-2 text-[10px]"><span>{category.category_code}.{index + 1} {authority.authority_name}</span><span className="text-center">{rule?.is_allowed ? <Check className="mx-auto text-emerald-600" size={14} /> : <span className="text-slate-400">□</span>}</span><span>{detail || "-"}</span></div>;
+        if (presentType === "final" && !rule?.is_allowed) return null;
+        const itemName = presentType === "final" ? authority.authority_name : `${category.category_code}.${index + 1} ${authority.authority_name}`;
+        return <div key={authority.id} className="grid grid-cols-[1fr_72px_1fr] break-inside-avoid border-b border-slate-200 px-3 py-2 text-[10px]"><span>{itemName}</span><span className="text-center">{rule?.is_allowed ? <Check className="mx-auto text-emerald-600" size={14} /> : <span className="text-slate-400">□</span>}</span><span>{detail || "-"}</span></div>;
       })}
     </section>
   );
 
   return (
-    <div className="present-print-area mx-auto max-w-[850px] space-y-5" data-present-type={presentType}>
-      <article className="present-page min-h-[1120px] bg-white p-8 shadow-xl"><div className="border-t-4 border-amber-500 pb-3 text-center text-xs font-bold text-slate-900">INTERNAL DELEGATION OF AUTHORITY</div><div className="mb-4 border-b border-slate-300 pb-3 text-lg font-black text-slate-800">{record.branchCode || "-"}<span className="float-right text-xs font-normal">วันที่ออกประกาศ: ____/____/____</span></div><div className="mb-4 grid grid-cols-[120px_1fr] gap-4 rounded-xl border border-slate-300 p-3"><div className="flex items-center justify-center bg-slate-100 text-3xl font-black text-slate-300">{record.employeeName.slice(0, 1)}</div><div className="grid grid-cols-2 gap-y-2 text-xs"><b>ชื่อ-นามสกุล</b><span>{record.employeeName}</span><b>ตำแหน่ง</b><span>{record.position}</span><b>แผนก</b><span>{record.department}</span><b>ระดับ</b><span className="font-bold">{record.level}</span></div></div>{visibleCategories.slice(0, 3).map(renderCategory)}{overrides.length > 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs"><b>สิทธิ์พิเศษเฉพาะบุคคล</b><div className="mt-2 space-y-1">{overrides.map((item) => <div key={item.id}>• {item.override_type === "authority" ? "อำนาจ" : "สวัสดิการ"} · {item.title}</div>)}</div></section>}<div className="mt-8 text-right text-[10px] text-slate-500">1 / 2</div></article>
-      <article className="present-page min-h-[1120px] bg-white p-8 shadow-xl">{visibleCategories.slice(3).map(renderCategory)}<div className="mt-12 grid grid-cols-2 gap-8 text-center text-xs"><div className="border-t border-slate-400 pt-3">ผู้รับมอบอำนาจรับทราบ<br /><br />ลงชื่อ ____________________</div><div className="border-t border-slate-400 pt-3">ผู้มีอำนาจอนุมัติ<br /><br />ลงชื่อ ____________________</div></div><div className="mt-8 text-right text-[10px] text-slate-500">2 / 2</div></article>
+    <div className="present-print-area mx-auto max-w-[850px]" data-present-type={presentType}>
+      <article className="present-page present-final-page bg-white p-8 shadow-xl">
+        <div className="border-t-4 border-amber-500 pb-3 text-center text-xs font-bold text-slate-900">INTERNAL DELEGATION OF AUTHORITY</div>
+        <div className="mb-4 border-b border-slate-300 pb-3 text-lg font-black text-slate-800">{record.branchCode || "-"}<span className="float-right text-xs font-normal">วันที่ออกประกาศ: ____/____/____</span></div>
+        <div className="mb-4 grid grid-cols-[100px_1fr] gap-4 rounded-xl border border-slate-300 p-3 break-inside-avoid">
+          <div className="flex h-24 w-[100px] items-center justify-center overflow-hidden bg-slate-100 text-3xl font-black text-slate-300">{record.employeePhotoUrl ? <img src={record.employeePhotoUrl} alt={record.employeeName} className="h-full w-full object-cover" /> : record.employeeName.slice(0, 1)}</div>
+          <div className="grid grid-cols-2 gap-y-2 text-xs"><b>ชื่อ-นามสกุล</b><span>{record.employeeName}</span><b>ตำแหน่ง</b><span>{record.position}</span><b>แผนก</b><span>{record.department}</span><b>ระดับ</b><span className="font-bold">{record.level}</span></div>
+        </div>
+        {visibleCategories.map(renderCategory)}
+        {overrides.length > 0 && <section className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs break-inside-avoid"><b>สิทธิ์พิเศษเฉพาะบุคคล</b><div className="mt-2 space-y-1">{overrides.map((item) => <div key={item.id}>• {item.override_type === "authority" ? "อำนาจ" : "สวัสดิการ"} · {item.title}</div>)}</div></section>}
+        <div className="present-final-signatures mt-12 grid grid-cols-2 gap-8 text-center text-xs break-inside-avoid"><div className="border-t border-slate-400 pt-3">ผู้รับมอบอำนาจรับทราบ<br /><br />ลงชื่อ ____________________</div><div className="border-t border-slate-400 pt-3">ผู้มีอำนาจอนุมัติ<br /><br />ลงชื่อ ____________________</div></div>
+      </article>
     </div>
   );
 }

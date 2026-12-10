@@ -51,6 +51,18 @@ type MonitorReport = {
   latestDate?: string | null;
 };
 
+type SpecialPermission = {
+  id: string;
+  expires_at: string;
+  status: string;
+  isActive: boolean;
+  employees?: {
+    employee_code?: string;
+    first_name_th?: string;
+    last_name_th?: string;
+  };
+};
+
 export default function OverviewPage() {
   const router = useRouter();
   const [showPopup, setShowPopup] = useState(true);
@@ -66,6 +78,8 @@ export default function OverviewPage() {
   const [monitorChecklistRows, setMonitorChecklistRows] = useState<any[]>([]);
   const [monitorLoading, setMonitorLoading] = useState(false);
   const [presentLevelFilter, setPresentLevelFilter] = useState("p7-plus");
+  const [specialPermissions, setSpecialPermissions] = useState<SpecialPermission[]>([]);
+  const [managerLockDay, setManagerLockDay] = useState<number | null>(null);
 
   useEffect(() => {
     async function fetchData() {
@@ -105,9 +119,16 @@ export default function OverviewPage() {
         const reportQuery = filterMonth === "all"
           ? `year=${filterYear}`
           : `month=${filterMonth}&year=${filterYear}`;
-        const [checklistResponse, ...reportResponses] =
+        const [
+          checklistResponse,
+          cycleResponse,
+          exceptionResponse,
+          ...reportResponses
+        ] =
           await Promise.all([
             fetch("/roadmap/api/checklist", { cache: "no-store" }),
+            fetch("/roadmap/api/settings/cycle", { cache: "no-store" }),
+            fetch("/roadmap/api/settings/cycle/exceptions", { cache: "no-store" }),
             ...reportTypes.map((type) =>
               fetch(`/roadmap/api/reports/evaluation-history?type=${type}&${reportQuery}`, {
                 cache: "no-store",
@@ -116,6 +137,22 @@ export default function OverviewPage() {
           ]);
 
         const checklistJson = await checklistResponse.json();
+        const cycleJson = await cycleResponse.json();
+        const exceptionJson = await exceptionResponse.json();
+
+        setManagerLockDay(
+          cycleJson.success
+            ? Number(cycleJson.data?.manager_lock_day || 0)
+            : null,
+        );
+        setSpecialPermissions(
+          exceptionJson.success
+            ? (exceptionJson.data || []).filter(
+                (item: SpecialPermission) =>
+                  item.status === "active" && item.isActive,
+              )
+            : [],
+        );
         setMonitorPresentRows(checklistJson.success ? checklistJson.data || [] : []);
         setMonitorChecklistRows(checklistJson.success ? checklistJson.data || [] : []);
 
@@ -132,6 +169,8 @@ export default function OverviewPage() {
         setMonitorPresentRows([]);
         setMonitorReports([]);
         setMonitorChecklistRows([]);
+        setSpecialPermissions([]);
+        setManagerLockDay(null);
       } finally {
         setMonitorLoading(false);
       }
@@ -619,6 +658,60 @@ export default function OverviewPage() {
                     <button type="button" onClick={() => router.push("/roadmap/checklist")} className="mt-4 cursor-pointer text-sm font-bold text-blue-700 hover:text-blue-900">
                       ดูที่ Checklist →
                     </button>
+                  </div>
+                  <div className="sm:col-span-2 lg:col-span-3 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                    <div className="mb-4">
+                      <h3 className="font-bold text-amber-900">
+                        สิทธิ์ประเมินกรณีพิเศษ
+                      </h3>
+                      <p className="mt-1 text-sm text-amber-700">
+                        รอบปกติปิดรับวันที่ {managerLockDay || "-"} ของรอบเดือน
+                      </p>
+                    </div>
+
+                    {specialPermissions.length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-amber-300 bg-white p-4 text-center text-sm text-slate-500">
+                        ไม่มีผู้ได้รับสิทธิ์ประเมินกรณีพิเศษ
+                      </div>
+                    ) : (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {specialPermissions.slice(0, 2).map((permission) => {
+                          const employee = permission.employees;
+                          const employeeName = [
+                            employee?.first_name_th,
+                            employee?.last_name_th,
+                          ]
+                            .filter(Boolean)
+                            .join(" ") || "ไม่ระบุชื่อ";
+
+                          return (
+                            <div
+                              key={permission.id}
+                              className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div>
+                                  <p className="font-bold text-slate-900">
+                                    {employeeName}
+                                  </p>
+                                  <p className="mt-1 text-xs text-slate-500">
+                                    รอบปกติปิดรับวันที่ {managerLockDay || "-"}
+                                  </p>
+                                </div>
+                                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                                  ได้รับสิทธิ์
+                                </span>
+                              </div>
+                              <p className="mt-3 text-sm font-semibold text-red-600">
+                                อนุญาตให้ประเมินถึงวันที่ {new Date(
+                                  permission.expires_at,
+                                ).toLocaleDateString("th-TH")}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

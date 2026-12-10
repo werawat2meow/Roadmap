@@ -81,7 +81,7 @@ export async function POST(request: Request) {
         max_age: body.maxAge === "" || body.maxAge == null ? null : Number(body.maxAge),
         probation_required: Boolean(body.probationRequired),
         quota_amount: body.quotaAmount === "" || body.quotaAmount == null ? null : Number(body.quotaAmount),
-        quota_unit: body.quotaUnit ? String(body.quotaUnit).trim() : "amount",
+        quota_unit: body.quotaUnit ? String(body.quotaUnit).trim() || null : null,
         quota_frequency: body.quotaFrequency ? String(body.quotaFrequency).trim() : "yearly",
         is_unlimited: Boolean(body.isUnlimited),
         priority: Number(body.priority || 100),

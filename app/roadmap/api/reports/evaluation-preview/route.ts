@@ -298,7 +298,7 @@ export async function GET(req: Request) {
     employeeCode: emp.employee_code || "",
     employeeName:
       `${employee.first_name_th || ""} ${employee.last_name_th || ""}`.trim(),
-    nickName: employee.nick_name || "",
+    nickname: employee.nick_name || "",
     position: positionName,
     level,
     department: emp.departments?.department_name || "",

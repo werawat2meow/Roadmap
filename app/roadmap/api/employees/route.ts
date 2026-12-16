@@ -20,6 +20,7 @@ export async function GET() {
       nick_name,
       status,
       hire_date,
+      employee_statuses:employee_statuses!employees_employee_status_id_fkey(status_code),
       branch_id,
       department_id,
       division_id,
@@ -45,7 +46,13 @@ export async function GET() {
     );
   }
 
-  const mapped = (data || []).map((item: any) => {
+  const exitedStatusCodes = new Set(["RESIGNED", "RETIRED", "TERMINATED"]);
+  const activeRoster = (data || []).filter((item: any) => {
+    const statusCode = String(item.employee_statuses?.status_code || "").toUpperCase();
+    return !exitedStatusCodes.has(statusCode);
+  });
+
+  const mapped = activeRoster.map((item: any) => {
     const positionLevel = item.position_levels?.level_code || "";
 
     return {

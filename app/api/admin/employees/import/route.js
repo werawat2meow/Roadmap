@@ -37,7 +37,11 @@ export async function POST(request) {
     if (invalidRows) return NextResponse.json({ success: false, error: "ข้อมูลยังมีข้อผิดพลาด กรุณาแก้ไขไฟล์และตรวจสอบอีกครั้ง", ...preview }, { status: 400 });
     const results = [];
     for (const row of rows) {
-      const response = await createSimpleEmployee(row.body, guard, { allowIncompleteOrganization: true, allowExistingUpdate: true });
+      const response = await createSimpleEmployee(row.body, guard, {
+        allowIncompleteOrganization: true,
+        allowExistingUpdate: true,
+        allowFallbackEmployeeCode: true,
+      });
       const result = await response.json();
       results.push({ ...publicEmployeeImportRow(row), success: response.ok && result.success,
         employeeCode: result.data?.employee_code, initialLogin: result.data?.initial_login,

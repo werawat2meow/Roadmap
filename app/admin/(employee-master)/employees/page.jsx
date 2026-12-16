@@ -148,6 +148,7 @@ const DEFAULT_FORM_VALUES = {
   confirmation_date: null,
   termination_date: null,
   resignation_date: null,
+  resignation_reason: "",
   retirement_date: null,
 
   status: "active",
@@ -272,6 +273,15 @@ const MASTER_ENDPOINTS = {
   roles:
     "/api/admin/roles?all=true&is_active=true",
 };
+
+const LIST_MASTER_KEYS = new Set([
+  "branches",
+  "branchDepartments",
+  "departments",
+  "divisions",
+  "units",
+  "employeeStatuses",
+]);
 
 function getApiMessage(
   result,
@@ -773,6 +783,9 @@ function createEmployeeFormValues(record) {
       toDayjs(
         record.resignation_date
       ),
+
+    resignation_reason:
+      record.resignation_reason || "",
 
     retirement_date:
       toDayjs(
@@ -1460,6 +1473,9 @@ function buildEmployeePayload(values,{
         values.resignation_date
       ),
 
+    resignation_reason:
+      cleanNullableText(values.resignation_reason),
+
     retirement_date:
       formatDateForApi(
         values.retirement_date
@@ -1878,17 +1894,16 @@ export default function EmployeesPage() {
 
   const fetchMasterData =
     useCallback(async () => {
-      if (!canView) {
+      if (!canView || !isListPage) {
         return;
       }
 
       setMasterLoading(true);
 
       try {
-        const entries =
-          Object.entries(
-            MASTER_ENDPOINTS
-          );
+        const entries = Object.entries(MASTER_ENDPOINTS).filter(
+          ([key]) => !isListPage || LIST_MASTER_KEYS.has(key),
+        );
 
         const results =
           await Promise.all(
@@ -1949,6 +1964,7 @@ export default function EmployeesPage() {
     }, [
       canView,
       fetchMasterEndpoint,
+      isListPage,
     ]);
 
   const fetchEmployees =
@@ -1973,10 +1989,9 @@ export default function EmployeesPage() {
           String(pageSize)
         );
 
-        params.set(
-          "include_summary",
-          "true"
-        );
+        params.set("include_summary", isListPage ? "false" : "true");
+        if (isListPage) params.set("list_view", "true");
+        else params.set("summary_only", "true");
 
         params.set(
           "exclude_employee_codes",
@@ -2206,6 +2221,7 @@ export default function EmployeesPage() {
       employmentTypeId,
       status,
       hasUserAccount,
+      isListPage,
     ]);
 
   /*
@@ -2382,11 +2398,12 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchMasterData();
+    if (isListPage) fetchMasterData();
   }, [
     authLoading,
     user,
     canView,
+    isListPage,
     fetchMasterData,
   ]);
 
@@ -3583,10 +3600,9 @@ export default function EmployeesPage() {
   }, []);
 
   const handleRefresh = useCallback(async () => {
-    const requests = [
-      fetchMasterData(),
-      fetchEmployees(),
-    ];
+    const requests = [fetchEmployees()];
+
+    if (isListPage) requests.unshift(fetchMasterData());
 
     if (
       employeeView ===
@@ -3602,6 +3618,7 @@ export default function EmployeesPage() {
     );
   }, [
     employeeView,
+    isListPage,
     fetchMasterData,
     fetchEmployees,
     fetchStructureEmployees,

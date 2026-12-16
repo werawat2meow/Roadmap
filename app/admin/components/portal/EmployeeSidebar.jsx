@@ -10,6 +10,7 @@ import {
   Menu,
   Settings,
   UserPlus,
+  UserRoundX,
   X,
 } from "lucide-react";
 
@@ -93,6 +94,15 @@ export default function EmployeeSidebar({
           >
             <UserPlus size={20} className="shrink-0" />
             <span className={collapsed ? "lg:hidden" : ""}>Add Employees</span>
+          </Link>
+          <Link
+            href="/admin/employees/resigned"
+            title="Resigned Employees"
+            onClick={() => setMobileOpen(false)}
+            className={`relative flex items-center gap-3 rounded-lg py-3 font-medium transition-colors ${collapsed ? "px-5 lg:justify-center lg:px-0" : "px-5"} ${pathname === "/admin/employees/resigned" ? "bg-gray-800 text-white before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-1 before:rounded-r before:bg-emerald-500" : "text-gray-400 hover:bg-gray-800 hover:text-white"}`}
+          >
+            <UserRoundX size={20} className="shrink-0" />
+            <span className={collapsed ? "lg:hidden" : ""}>Resigned Employees</span>
           </Link>
           <Link
             href="/admin/employees/settings"

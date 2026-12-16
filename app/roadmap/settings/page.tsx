@@ -39,6 +39,7 @@ const menuOptions = [
   "Evaluate HR",
   "Evaluate MGR",
   "Reports",
+  "Employment Contract",
   "Evaluation History",
   "Management",
   "Checklist",

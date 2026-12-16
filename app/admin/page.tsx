@@ -67,17 +67,17 @@ const SYSTEMS: {
     colors: "from-emerald-50 to-white hover:border-emerald-300",
     iconColors: "bg-emerald-100 text-emerald-700",
   },
-  //   {
-  //   key: "recruitment",
-  //   title: "Recruitment",
-  //   subtitle: "ระบบสรรหาพนักงาน",
-  //   description: "จัดการตำแหน่งงาน ผู้สมัคร และกระบวนการคัดเลือก",
-  //   path: "/recruitment",
-  //   keywords: ["recruitment", "recruit", "สรรหา"],
-  //   icon: SolutionOutlined,
-  //   colors: "from-violet-50 to-white hover:border-violet-300",
-  //   iconColors: "bg-violet-100 text-violet-700",
-  // },
+    {
+    key: "recruitment",
+    title: "Recruitment",
+    subtitle: "ระบบสรรหาพนักงาน",
+    description: "จัดการตำแหน่งงาน ผู้สมัคร และกระบวนการคัดเลือก",
+    path: "/recruitment",
+    keywords: ["recruitment", "recruit", "สรรหา"],
+    icon: SolutionOutlined,
+    colors: "from-violet-50 to-white hover:border-violet-300",
+    iconColors: "bg-violet-100 text-violet-700",
+  },
 ];
 
 function nodeHasPath(node: MenuNode, path: string): boolean {

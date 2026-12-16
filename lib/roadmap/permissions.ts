@@ -8,6 +8,7 @@ const ALL_ROADMAP_MENUS = [
   "Evaluate MGR",
   "Management",
   "Reports",
+  "Employment Contract",
   "Evaluation History",
   "Send Account",
   "Settings",

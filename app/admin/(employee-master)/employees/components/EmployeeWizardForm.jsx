@@ -159,6 +159,7 @@ export const EMPLOYEE_STEP_FIELDS = {
     "confirmation_date",
     "termination_date",
     "resignation_date",
+    "resignation_reason",
     "retirement_date",
 
     "status",

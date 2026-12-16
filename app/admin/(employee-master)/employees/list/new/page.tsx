@@ -3,10 +3,17 @@
 import {
   useEffect,
   useState,
+  useRef,
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { Select } from "antd";
+import { DatePicker, Select } from "antd";
+import {
+  ProvinceSelect,
+  DistrictSelect,
+  SubDistrictSelect,
+} from "@/app/components/selectors/location";
+import dayjs from "dayjs";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -19,6 +26,19 @@ import {
 
 type Item = Record<string, any>;
 type Lists = Record<string, Item[]>;
+
+function formatThaiCitizenId(value: string) {
+  const digits = value.replace(/\D/g, "").slice(0, 13);
+  return [
+    digits.slice(0, 1),
+    digits.slice(1, 5),
+    digits.slice(5, 10),
+    digits.slice(10, 12),
+    digits.slice(12, 13),
+  ]
+    .filter(Boolean)
+    .join("-");
+}
 const paths: Record<string, string> = {
   employeeStatuses: "employee-statuses",
   branches: "branches",
@@ -29,10 +49,14 @@ const paths: Record<string, string> = {
   levels: "position-levels",
   titles: "titles",
   genders: "genders",
+  nationalities: "nationalities",
+  salaryComponents: "salary-components",
 };
 const initial = {
   employee_code: "",
   employee_status_id: "",
+  resignation_date: "",
+  resignation_reason: "",
   create_user_account: false,
   first_name_th: "",
   last_name_th: "",
@@ -41,9 +65,23 @@ const initial = {
   nickname_th: "",
   title_id: "",
   gender_id: "",
+  nationality_id: "",
   birth_date: "",
   citizen_id: "",
   passport_no: "",
+  mobile_phone: "",
+  home_phone: "",
+  current_address_no: "",
+  current_moo: "",
+  current_soi: "",
+  current_street: "",
+  current_subdistrict: "",
+  current_district: "",
+  current_province: "",
+  current_postcode: "",
+  current_province_code: "",
+  current_district_code: "",
+  current_subdistrict_code: "",
   base_salary: "",
   start_work_date: "",
   branch_id: "",
@@ -61,12 +99,18 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [legacyCodes, setLegacyCodes] = useState<string[]>([""]);
+  const [compensationComponents, setCompensationComponents] = useState<
+    { salary_component_id: string; amount: string }[]
+  >([]);
   const [lists, setLists] = useState<Lists>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [createUserAccount, setCreateUserAccount] = useState(false);
+  const [hasUserAccount, setHasUserAccount] = useState(false);
+  const originalEmployeeCode = useRef("");
+  const originalLegacyCodes = useRef<string[]>([]);
   const [initialLogin, setInitialLogin] = useState<{
     username: string;
     temporary_password: string;
@@ -144,6 +188,17 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
             ) as typeof initial,
           );
           setLegacyCodes(data.legacy_codes?.length ? data.legacy_codes : [""]);
+          setCompensationComponents(
+            (data.compensation_components || []).map((item: Item) => ({
+              salary_component_id: String(item.salary_component_id || ""),
+              amount: String(item.amount ?? ""),
+            })),
+          );
+          originalEmployeeCode.current = String(
+            data.employee?.employee_code ?? "",
+          );
+          originalLegacyCodes.current = data.legacy_codes || [];
+          setHasUserAccount(Boolean(data.has_user_account));
         }
       })
       .catch((reason) => {
@@ -163,6 +218,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
   const levels = (lists.levels || []).filter((item: Item) =>
     /^P\d+$/i.test(item.level_code || ""),
   );
+  const salaryComponents = lists.salaryComponents || [];
   const employeeStatusOptions = [
     ["PROBATION", "พนักงานทดลองงาน"],
     ["ACTIVE", "พนักงานประจำ"],
@@ -176,6 +232,17 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
       ),
     }))
     .filter((option) => option.item?.id);
+
+  const employeeTitleOptions = (lists.titles || []).filter((item) => {
+    const titleText =
+      `${item.title_name_th || ""} ${item.title_name_en || ""}`.toLocaleLowerCase();
+    return (
+      !titleText.includes("เด็กหญิง") &&
+      !titleText.includes("เด็กชาย") &&
+      !titleText.includes("miss") &&
+      !titleText.includes("master")
+    );
+  });
 
   function change(name: keyof typeof initial, value: string) {
     setForm((old) => ({
@@ -229,10 +296,16 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...form,
-            create_user_account: !employeeId && createUserAccount,
+            create_user_account: createUserAccount,
             legacy_codes: legacyCodes
               .map((value) => value.trim())
               .filter(Boolean),
+            compensation_components: compensationComponents
+              .filter((item) => item.salary_component_id && item.amount !== "")
+              .map((item) => ({
+                salary_component_id: item.salary_component_id,
+                amount: item.amount,
+              })),
           }),
         },
       );
@@ -257,6 +330,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     name: keyof typeof initial,
     required = false,
     type = "text",
+    disabled = false,
   ) => (
     <label className="block text-sm font-semibold text-slate-900">
       {label}
@@ -264,9 +338,30 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
       <input
         type={type}
         required={required}
+        disabled={disabled}
         value={String(form[name] ?? "")}
         onChange={(event) => change(name, event.target.value)}
         className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+      />
+    </label>
+  );
+  const dateInput = (
+    label: string,
+    name: keyof typeof initial,
+    required = false,
+  ) => (
+    <label className="block text-sm font-semibold text-slate-900">
+      {label}
+      {required && <span className="text-red-500"> *</span>}
+      <DatePicker
+        required={required}
+        format="DD/MM/YYYY"
+        value={form[name] ? dayjs(String(form[name])) : null}
+        onChange={(value) =>
+          change(name, value ? value.format("YYYY-MM-DD") : "")
+        }
+        className="!mt-2 !h-12 !w-full !rounded-xl !border-slate-300 !bg-white !px-4 text-base text-slate-950 shadow-none hover:!border-emerald-500 focus-within:!border-emerald-500 focus-within:!shadow-[0_0_0_2px_rgba(209,250,229,1)]"
+        placeholder="DD/MM/YYYY"
       />
     </label>
   );
@@ -276,6 +371,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     items: Item[],
     key: string,
     required = false,
+    onValueChange?: (value: string) => void,
   ) => (
     <label className="block text-sm font-semibold text-slate-900">
       {label}
@@ -283,7 +379,11 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
       <select
         required={required}
         value={String(form[name] ?? "")}
-        onChange={(event) => change(name, event.target.value)}
+        onChange={(event) => {
+          const value = event.target.value;
+          change(name, value);
+          onValueChange?.(value);
+        }}
         className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
       >
         <option value="">เลือก{label}</option>
@@ -363,8 +463,10 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                       : "รหัสพนักงานปัจจุบัน",
                     "employee_code",
                     !createUserAccount,
+                    "text",
+                    createUserAccount,
                   )}
-                  {!employeeId && (
+                  {!hasUserAccount && (
                     <label className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-slate-900">
                       <input
                         type="checkbox"
@@ -372,7 +474,42 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                         onChange={(event) => {
                           const checked = event.target.checked;
                           setCreateUserAccount(checked);
-                          if (checked) change("employee_code", "");
+                          if (checked) {
+                            if (employeeId && originalEmployeeCode.current) {
+                              setLegacyCodes((old) => {
+                                const codes = old
+                                  .map((code) => code.trim())
+                                  .filter(Boolean);
+                                return codes.includes(
+                                  originalEmployeeCode.current,
+                                )
+                                  ? old
+                                  : [
+                                      ...old.filter(Boolean),
+                                      originalEmployeeCode.current,
+                                    ];
+                              });
+                            }
+                            change("employee_code", "");
+                          } else if (employeeId) {
+                            change(
+                              "employee_code",
+                              originalEmployeeCode.current,
+                            );
+                            if (
+                              !originalLegacyCodes.current.includes(
+                                originalEmployeeCode.current,
+                              )
+                            ) {
+                              setLegacyCodes((old) =>
+                                old.filter(
+                                  (code) =>
+                                    code.trim() !==
+                                    originalEmployeeCode.current,
+                                ),
+                              );
+                            }
+                          }
                         }}
                         className="h-5 w-5 accent-emerald-600"
                       />
@@ -440,11 +577,23 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                             value={String(option.item!.id)}
                             checked={
                               String(form.employee_status_id) ===
-                                String(option.item!.id)
+                              String(option.item!.id)
                             }
-                            onChange={(event) =>
-                              change("employee_status_id", event.target.value)
-                            }
+                            onChange={(event) => {
+                              change("employee_status_id", event.target.value);
+                              const selected = employeeStatusOptions.find(
+                                (option) =>
+                                  String(option.item?.id) ===
+                                  String(event.target.value),
+                              );
+                              if (selected?.code !== "RESIGNED") {
+                                setForm((old) => ({
+                                  ...old,
+                                  resignation_date: "",
+                                  resignation_reason: "",
+                                }));
+                              }
+                            }}
                             required
                             className="h-4 w-4 accent-emerald-600"
                           />
@@ -453,6 +602,33 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                       ))}
                     </div>
                   </fieldset>
+                  {String(form.employee_status_id) ===
+                    String(
+                      employeeStatusOptions.find(
+                        (option) => option.code === "RESIGNED",
+                      )?.item?.id,
+                    ) && (
+                    <div className="mt-4 grid gap-5 md:grid-cols-2">
+                      {dateInput(
+                        "วันที่ทำงานวันสุดท้าย (Last Working Date)",
+                        "resignation_date",
+                        true,
+                      )}
+                      <label className="block text-sm font-semibold text-slate-900">
+                        เหตุผลการลาออก (Reason){" "}
+                        <span className="text-red-500">*</span>
+                        <textarea
+                          required
+                          value={String(form.resignation_reason ?? "")}
+                          onChange={(event) =>
+                            change("resignation_reason", event.target.value)
+                          }
+                          rows={3}
+                          className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -462,13 +638,47 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                 {select(
                   "คำนำหน้า (ไทย / อังกฤษ)",
                   "title_id",
-                  (lists.titles || []).map((item) => ({
+                  employeeTitleOptions.map((item) => ({
                     ...item,
                     display_name: [item.title_name_th, item.title_name_en]
                       .filter(Boolean)
                       .join(" / "),
                   })),
                   "display_name",
+                  false,
+                  (value) => {
+                    const selectedTitle = employeeTitleOptions.find(
+                      (item) => String(item.id) === String(value),
+                    );
+                    const titleThai = String(
+                      selectedTitle?.title_name_th || "",
+                    ).trim();
+                    const titleEnglish = String(
+                      selectedTitle?.title_name_en || "",
+                    )
+                      .trim()
+                      .toLocaleLowerCase()
+                      .replace(/\./g, "");
+                    const genderName =
+                      titleThai === "นาย" || titleEnglish === "mr"
+                        ? ["ชาย", "male"]
+                        : ["นาง", "นางสาว"].includes(titleThai) ||
+                            ["mrs", "ms"].includes(titleEnglish)
+                          ? ["หญิง", "female"]
+                          : null;
+                    if (genderName) {
+                      const gender = (lists.genders || []).find((item) =>
+                        genderName.some((name) =>
+                          String(
+                            item.gender_name_th || item.gender_name_en || "",
+                          )
+                            .toLocaleLowerCase()
+                            .includes(name),
+                        ),
+                      );
+                      if (gender) change("gender_id", String(gender.id));
+                    }
+                  },
                 )}
                 {input("ชื่อภาษาไทย", "first_name_th", true)}
                 {input("นามสกุลภาษาไทย", "last_name_th", true)}
@@ -481,9 +691,33 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                   lists.genders || [],
                   "gender_name_th",
                 )}
-                {input("วันเกิด", "birth_date", false, "date")}
-                {input("เลขบัตรประชาชน", "citizen_id")}
+                {select(
+                  "สัญชาติ",
+                  "nationality_id",
+                  lists.nationalities || [],
+                  "nationality_name_th",
+                )}
+                {dateInput("วันเกิด", "birth_date")}
+                <label className="block text-sm font-semibold text-slate-900">
+                  เลขบัตรประชาชน
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={17}
+                    placeholder="x-xxxx-xxxxx-xx-x"
+                    value={String(form.citizen_id ?? "")}
+                    onChange={(event) =>
+                      change(
+                        "citizen_id",
+                        formatThaiCitizenId(event.target.value),
+                      )
+                    }
+                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+                </label>
                 {input("เลขพาสปอร์ต", "passport_no")}
+                {input("เบอร์โทรศัพท์มือถือ", "mobile_phone", false, "tel")}
+                {input("เบอร์โทรศัพท์บ้าน", "home_phone", false, "tel")}
                 <label className="block text-sm font-semibold text-slate-900">
                   เงินเดือน (บาท/เดือน)
                   <input
@@ -501,9 +735,170 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
               </div>
             </section>
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-5 text-lg font-bold">ที่อยู่ปัจจุบัน</h2>
+              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {input("บ้านเลขที่", "current_address_no")}
+                {input("หมู่ที่", "current_moo")}
+                {input("ซอย", "current_soi")}
+                {input("ถนน", "current_street")}
+                <label className="block text-sm font-semibold text-slate-900">
+                  จังหวัด
+                  <ProvinceSelect
+                    className="!mt-2 !h-12 !w-full [&_.ant-select-selector]:!h-12 [&_.ant-select-selector]:!rounded-xl [&_.ant-select-selector]:!border-slate-300 [&_.ant-select-selector]:!bg-white [&_.ant-select-selector]:!px-4 [&_.ant-select-selection-item]:!leading-[46px] [&_.ant-select-selection-placeholder]:!leading-[46px]"
+                    value={form.current_province_code || undefined}
+                    onChange={(code, province) => {
+                      setForm((old) => ({
+                        ...old,
+                        current_province_code: code || "",
+                        current_province: province?.name_th || "",
+                        current_district_code: "",
+                        current_district: "",
+                        current_subdistrict_code: "",
+                        current_subdistrict: "",
+                        current_postcode: "",
+                      }));
+                    }}
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-slate-900">
+                  อำเภอ / เขต
+                  <DistrictSelect
+                    className="!mt-2 !h-12 !w-full [&_.ant-select-selector]:!h-12 [&_.ant-select-selector]:!rounded-xl [&_.ant-select-selector]:!border-slate-300 [&_.ant-select-selector]:!bg-white [&_.ant-select-selector]:!px-4 [&_.ant-select-selection-item]:!leading-[46px] [&_.ant-select-selection-placeholder]:!leading-[46px]"
+                    provinceCode={form.current_province_code}
+                    value={form.current_district_code || undefined}
+                    onChange={(code, district) => {
+                      setForm((old) => ({
+                        ...old,
+                        current_district_code: code || "",
+                        current_district: district?.name_th || "",
+                        current_subdistrict_code: "",
+                        current_subdistrict: "",
+                        current_postcode: "",
+                      }));
+                    }}
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-slate-900">
+                  ตำบล / แขวง
+                  <SubDistrictSelect
+                    className="!mt-2 !h-12 !w-full [&_.ant-select-selector]:!h-12 [&_.ant-select-selector]:!rounded-xl [&_.ant-select-selector]:!border-slate-300 [&_.ant-select-selector]:!bg-white [&_.ant-select-selector]:!px-4 [&_.ant-select-selection-item]:!leading-[46px] [&_.ant-select-selection-placeholder]:!leading-[46px]"
+                    districtCode={form.current_district_code}
+                    value={form.current_subdistrict_code || undefined}
+                    onChange={(code, subdistrict) => {
+                      setForm((old) => ({
+                        ...old,
+                        current_subdistrict_code: code || "",
+                        current_subdistrict: subdistrict?.name_th || "",
+                        current_postcode: subdistrict?.postcode || "",
+                      }));
+                    }}
+                  />
+                </label>
+
+                <label className="block text-sm font-semibold text-slate-900">
+                  รหัสไปรษณีย์
+                  <input
+                    type="text"
+                    value={String(form.current_postcode || "")}
+                    readOnly
+                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-4 text-base text-slate-950"
+                  />
+                </label>
+              </div>
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold">ค่าตอบแทนเพิ่มเติม</h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    เลือกประเภทค่าตอบแทนและระบุจำนวนเงินต่อเดือน
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCompensationComponents((old) => [
+                      ...old,
+                      { salary_component_id: "", amount: "" },
+                    ])
+                  }
+                  className="flex items-center gap-2 rounded-xl border border-emerald-300 px-4 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-50"
+                >
+                  <Plus size={17} /> เพิ่มค่าตอบแทน
+                </button>
+              </div>
+              {compensationComponents.length === 0 ? (
+                <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                  ยังไม่มีค่าตอบแทนเพิ่มเติม
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {compensationComponents.map((item, index) => (
+                    <div
+                      key={`${index}-${item.salary_component_id}`}
+                      className="grid gap-3 md:grid-cols-[1fr_220px_auto]"
+                    >
+                      <select
+                        value={item.salary_component_id}
+                        onChange={(event) =>
+                          setCompensationComponents((old) =>
+                            old.map((row, rowIndex) =>
+                              rowIndex === index
+                                ? {
+                                    ...row,
+                                    salary_component_id: event.target.value,
+                                  }
+                                : row,
+                            ),
+                          )
+                        }
+                        className="h-12 rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950"
+                      >
+                        <option value="">เลือกประเภทค่าตอบแทน</option>
+                        {salaryComponents.map((component: Item) => (
+                          <option key={component.id} value={component.id}>
+                            {component.component_name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.amount}
+                        onChange={(event) =>
+                          setCompensationComponents((old) =>
+                            old.map((row, rowIndex) =>
+                              rowIndex === index
+                                ? { ...row, amount: event.target.value }
+                                : row,
+                            ),
+                          )
+                        }
+                        placeholder="จำนวนเงิน / เดือน"
+                        className="h-12 rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950"
+                      />
+                      <button
+                        type="button"
+                        aria-label="ลบค่าตอบแทนรายการนี้"
+                        onClick={() =>
+                          setCompensationComponents((old) =>
+                            old.filter((_, rowIndex) => rowIndex !== index),
+                          )
+                        }
+                        className="h-12 rounded-xl border border-red-200 px-4 text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="mb-5 text-lg font-bold">ตั้งค่าสังกัด</h2>
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {input("วันที่เริ่มงาน", "start_work_date", true, "date")}
+                {dateInput("วันที่เริ่มงาน", "start_work_date", true)}
                 {select(
                   "สังกัด",
                   "branch_id",

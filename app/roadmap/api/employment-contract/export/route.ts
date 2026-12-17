@@ -19,6 +19,24 @@ const meaningful = (input: unknown) => {
 const dateText = (input: unknown) => input ? new Intl.DateTimeFormat("th-TH-u-ca-buddhist", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(String(input))) : "";
 const money = (input: unknown) => input === null || input === undefined || input === "" ? "" : Number(input).toLocaleString("en-US");
 
+function contractPeriod(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit" }).formatToParts(date);
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+  return { month, gregorianYear: year };
+}
+
+async function nextContractSequence(companyId: string | null, companyCode: string, period: ReturnType<typeof contractPeriod>) {
+  if (!companyId || !companyCode) throw new Error("Employee company is required for contract numbering");
+  const { data, error } = await supabaseAdmin.rpc("next_employment_contract_sequence", {
+    p_company_id: companyId,
+    p_company_code: companyCode,
+    p_running_year: period.gregorianYear,
+  });
+  if (error) throw error;
+  return Number(data);
+}
+
 async function one(table: string, id: string | null, columns: string): Promise<any> {
   if (!id) return null;
   const { data, error } = await supabaseAdmin.from(table).select(columns).eq("id", id).maybeSingle();
@@ -73,26 +91,67 @@ export async function GET(request: Request) {
     const searchParams = new URL(request.url).searchParams;
     const employeeId = searchParams.get("employeeId");
     if (!employeeId) return NextResponse.json({ success: false, error: "กรุณาเลือกพนักงาน" }, { status: 400 });
-    const employee = await one("employees", employeeId, "id,employee_code,first_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nationality,citizen_id,passport_no,mobile_phone,phone,start_work_date,hire_date,company_id,branch_id,department_id,division_id,position_id,position_level_id");
+    const employee = await one("employees", employeeId, "id,employee_code,contract_number,first_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nationality_id,citizen_id,passport_no,mobile_phone,home_phone,phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,start_work_date,hire_date,company_id,branch_id,department_id,division_id,position_id,position_level_id");
     if (!employee) return NextResponse.json({ success: false, error: "ไม่พบพนักงาน" }, { status: 404 });
 
-    const [company, branch, department, division, position, level, evaluationResult, compensationResult] = await Promise.all([
+    const [company, branch, department, division, position, level, nationality, evaluationResult, compensationResult, contractHistoryResult] = await Promise.all([
       one("companies", employee.company_id, "company_code,company_name_th,company_name_en,address,tax_id,phone,logo_url,logo_path"),
       one("branches", employee.branch_id, "branch_name,branch_image_url,branch_image_path"),
       one("departments", employee.department_id, "department_name"),
       one("divisions", employee.division_id, "division_name"),
       one("positions", employee.position_id, "position_name"),
       one("position_levels", employee.position_level_id, "level_code,level_name"),
+      one("nationalities", employee.nationality_id, "nationality_name_th,nationality_name_en"),
       supabaseAdmin.from("rm_evaluations").select("newSalary,currentSalary,new_designation,new_level").eq("employee_id", employee.id).in("status", ["Completed", "SalaryUpdated"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      supabaseAdmin.from("employee_compensations").select("base_salary").eq("employee_id", employee.id).eq("status", "active").order("effective_from", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("employee_compensations").select("base_salary,employee_compensation_components(amount,salary_components(component_code,component_name))").eq("employee_id", employee.id).eq("status", "active").order("effective_from", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("employee_employment_contracts").select("id,contract_number,contract_date,contract_status,created_at,snapshot_data").eq("employee_id", employee.id).order("created_at", { ascending: false }),
     ]);
     if (evaluationResult.error) throw evaluationResult.error;
     if (compensationResult.error) throw compensationResult.error;
+    if (contractHistoryResult.error) throw contractHistoryResult.error;
+
+    const modeNew = searchParams.get("mode") === "new";
+    const contractId = searchParams.get("contractId");
+    const contractHistory: any[] = contractHistoryResult.data || [];
+    const selectedContract = modeNew
+      ? null
+      : contractHistory.find((contract) => contract.id === contractId) || contractHistory[0] || null;
+    const period = contractPeriod();
+    const contractNo = value(selectedContract?.contract_number || (!modeNew ? employee.contract_number : ""));
 
     const evaluation: any = evaluationResult.data || {};
     const salary = evaluation.newSalary ?? compensationResult.data?.base_salary ?? evaluation.currentSalary;
+    const compensationComponents: any[] = compensationResult.data?.employee_compensation_components || [];
+    const compensationByCode = (codes: string[]) => {
+      const item = compensationComponents.find((component) => codes.includes(component.salary_components?.component_code));
+      return item?.amount ?? "";
+    };
+    const positionAllowance = compensationByCode(["POSITION_ALLOWANCE"]);
+    const livingAllowance = compensationByCode(["LIVING_ALLOWANCE"]);
+    const fuelAllowance = compensationByCode(["FUEL_ALLOWANCE"]);
+    const specialAllowance = compensationByCode(["SPECIAL_AGREEMENT"]);
+    const otherAllowance = compensationByCode(["OTHER_ALLOWANCE"]);
+    const totalCompensation = [salary, positionAllowance, livingAllowance, fuelAllowance, specialAllowance, otherAllowance]
+      .map((amount) => Number(amount || 0))
+      .reduce((total, amount) => total + amount, 0);
+    const employeeAddress = [
+      employee.current_address_no,
+      employee.current_moo ? `หมู่ ${employee.current_moo}` : "",
+      employee.current_soi ? `ซอย ${employee.current_soi}` : "",
+      employee.current_street ? `ถนน ${employee.current_street}` : "",
+      employee.current_subdistrict ? `ตำบล ${employee.current_subdistrict}` : "",
+      employee.current_district ? `อำเภอ ${employee.current_district}` : "",
+      employee.current_province,
+      employee.current_postcode,
+    ].filter(Boolean).join(" ");
+    const storedFields = selectedContract?.snapshot_data && typeof selectedContract.snapshot_data === "object"
+      ? (selectedContract.snapshot_data as { fields?: Record<string, string> }).fields
+      : null;
+    const previousContractReference = modeNew
+      ? value(contractHistory[0]?.contract_number)
+      : value(storedFields?.previousContractReference);
     const defaults = {
-      contractNo: `FH 001 - ${new Date().getFullYear() + 543}`,
+      contractNo,
       contractDate: dateText(new Date()),
       companyNameTh: value(company?.company_name_th || company?.company_name_en),
       companyNameEn: value(company?.company_name_en),
@@ -105,41 +164,89 @@ export async function GET(request: Request) {
       employeeNameTh: `${value(employee.first_name_th)} ${value(employee.last_name_th)}`.trim(),
       nickname: value(employee.nickname_th),
       employeeNameEn: `${value(employee.first_name_en)} ${value(employee.last_name_en)}`.trim(),
-      nationality: value(employee.nationality),
+      nationality: value(nationality?.nationality_name_th || nationality?.nationality_name_en),
       idOrPassport: value(employee.citizen_id || employee.passport_no),
-      employeePhone: value(employee.mobile_phone || employee.phone),
-      employeeAddress: value(employee.address),
+      employeePhone: value(employee.mobile_phone || employee.home_phone || employee.phone),
+      employeeAddress,
       position: meaningful(evaluation.new_designation) || meaningful(position?.position_name),
       level: meaningful(evaluation.new_level) || meaningful(level?.level_code),
       department: value(department?.department_name),
       divisionUnit: value(division?.division_name),
       startDate: dateText(employee.start_work_date || employee.hire_date),
+      previousContractReference,
       salary: money(salary),
+      positionAllowance: money(positionAllowance),
+      livingAllowance: money(livingAllowance),
+      fuelAllowance: money(fuelAllowance),
+      specialAllowance: money(specialAllowance),
+      otherAllowance: money(otherAllowance),
+      totalCompensation: money(totalCompensation),
     };
-    const fields = { ...defaults };
+    const fields = { ...defaults, ...(storedFields || {}) };
+    fields.contractNo = contractNo;
     Object.keys(fields).forEach((key) => {
-      if (searchParams.has(key)) fields[key as keyof typeof fields] = value(searchParams.get(key));
+      if (key !== "contractNo" && searchParams.has(key)) fields[key as keyof typeof fields] = value(searchParams.get(key));
     });
     if (searchParams.get("format") === "json") {
-      return NextResponse.json({ success: true, data: fields });
+      return NextResponse.json({
+        success: true,
+        data: fields,
+        contracts: contractHistory.map(({ id, contract_number, contract_date, contract_status, created_at }) => ({ id, contract_number, contract_date, contract_status, created_at })),
+        activeContractId: selectedContract?.id || null,
+      });
+    }
+
+    let savedContractId = selectedContract?.id || null;
+    if (!selectedContract && searchParams.get("preview") !== "true") {
+      const sequence = await nextContractSequence(employee.company_id, value(company?.company_code), period);
+      fields.contractNo = `${value(company?.company_code).toUpperCase()} ${String(sequence).padStart(3, "0")} - ${String(period.month).padStart(2, "0")}/${period.gregorianYear + 543}`;
+      const { data: savedContract, error: saveContractError } = await supabaseAdmin
+        .from("employee_employment_contracts")
+        .insert({
+          employee_id: employee.id,
+          company_id: employee.company_id,
+          company_code: value(company?.company_code).toUpperCase(),
+          contract_number: fields.contractNo,
+          contract_date: new Date().toISOString().slice(0, 10),
+          running_sequence: sequence,
+          running_month: period.month,
+          running_year: period.gregorianYear,
+          base_salary: salary || null,
+          position_allowance: positionAllowance || null,
+          living_allowance: livingAllowance || null,
+          fuel_allowance: fuelAllowance || null,
+          special_agreement: specialAllowance || null,
+          other_allowance: otherAllowance || null,
+          position_name: fields.position,
+          level_code: fields.level,
+          department_name: fields.department,
+          division_unit: fields.divisionUnit,
+          snapshot_data: { fields },
+        })
+        .select("id")
+        .single();
+      if (saveContractError) throw saveContractError;
+      savedContractId = savedContract.id;
+      const { error: employeeUpdateError } = await supabaseAdmin.from("employees").update({ contract_number: fields.contractNo, updated_at: new Date().toISOString() }).eq("id", employee.id);
+      if (employeeUpdateError) throw employeeUpdateError;
     }
     const pdf = await PDFDocument.load(await readFile(path.join(process.cwd(), "public", "Contract.pdf")));
     removeSampleBlueText(pdf);
     pdf.registerFontkit(fontkit);
     const font = await pdf.embedFont(await readFile(path.join(process.cwd(), "public", "fonts", "BaiJamjuree-Regular.ttf")), { subset: true });
     const first = pdf.getPages()[0];
-    // Prefer the employee's branch logo, then fall back to the company logo.
-    const logoSource = value(branch?.branch_image_path || branch?.branch_image_url || company?.logo_path || company?.logo_url);
+    // Prefer the employee's company logo, then fall back to the branch logo.
+    const logoSource = value(company?.logo_path || company?.logo_url || branch?.branch_image_path || branch?.branch_image_url);
     const logo = await fetchImageAsBuffer(logoSource || null);
     if (logo) {
-      first.drawRectangle({ x: 40, y: 758, width: 88, height: 50, color: rgb(1, 1, 1), opacity: 0.98 });
+      first.drawRectangle({ x: 42, y: 764, width: 64, height: 38, color: rgb(1, 1, 1), opacity: 0.98 });
       const embeddedLogo = logo.contentType === "image/png"
         ? await pdf.embedPng(logo.buffer)
         : await pdf.embedJpg(logo.buffer);
-      const scale = Math.min(72 / embeddedLogo.width, 55 / embeddedLogo.height);
+      const scale = Math.min(54 / embeddedLogo.width, 30 / embeddedLogo.height);
       first.drawImage(embeddedLogo, {
-        x: 47 + (72 - embeddedLogo.width * scale) / 2,
-        y: 760 + (42 - embeddedLogo.height * scale) / 2,
+        x: 47 + (54 - embeddedLogo.width * scale) / 2,
+        y: 768 + (30 - embeddedLogo.height * scale) / 2,
         width: embeddedLogo.width * scale,
         height: embeddedLogo.height * scale,
       });
@@ -169,11 +276,18 @@ export async function GET(request: Request) {
     drawField(first, font, fields.department, 163.46, 343.13, 140, 9, 15);
     drawField(first, font, fields.divisionUnit, 407.83, 343.13, 140, 9, 15);
     drawField(first, font, fields.startDate, 163.46, 314.45, 140, 9, 15);
+    drawField(first, font, fields.previousContractReference, 163.46, 285.77, 390, 9, 15);
     drawField(first, font, fields.salary, 134.18, 207.29, 80, 9, 15);
+    drawField(first, font, fields.positionAllowance, 284, 207.29, 80, 9, 15);
+    drawField(first, font, fields.livingAllowance, 488, 207.29, 70, 9, 15);
+    drawField(first, font, fields.fuelAllowance, 134.18, 178.6, 80, 9, 15);
+    drawField(first, font, fields.specialAllowance, 284, 178.6, 180, 9, 15);
+    drawField(first, font, fields.otherAllowance, 488, 178.6, 70, 9, 15);
+    drawField(first, font, fields.totalCompensation, 134.18, 149.9, 80, 9, 15);
 
     const bytes = await pdf.save();
     const filename = `Employment-Contract-${value(employee.employee_code || employeeId)}.pdf`;
-    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${filename}"`, "Cache-Control": "no-store" } });
+    return new Response(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${filename}"`, "Cache-Control": "no-store", ...(savedContractId ? { "X-Contract-Id": savedContractId } : {}), ...(fields.contractNo ? { "X-Contract-Number": fields.contractNo } : {}) } });
   } catch (error) {
     console.error("Export employment contract failed", error);
     return NextResponse.json({ success: false, error: "สร้างสัญญาจ้างไม่สำเร็จ" }, { status: 500 });

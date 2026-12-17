@@ -43,6 +43,14 @@ export default function EmployeeListCard({
               const name = employeeName(employee);
               const account = Array.isArray(employee.user_accounts) ? employee.user_accounts[0] : employee.user_accounts;
               const protectedAccount = account?.roles?.is_system === true;
+              const statusCode = String(employee.employee_statuses?.status_code || "").toUpperCase();
+              const isResigned = statusCode === "RESIGNED" || employee.status === "resigned";
+              const isProbation = statusCode === "PROBATION" || employee.probation_status === "probation";
+              const statusClass = isResigned
+                ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200"
+                : isProbation
+                  ? "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200"
+                  : "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200";
               return (
                 <tr key={employee.id} className="transition-colors hover:bg-slate-50/70">
                   <td className="px-6 py-4">
@@ -69,7 +77,7 @@ export default function EmployeeListCard({
                     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">{employee.position_levels?.level_code || "-"}</span>
                   </td>
                   <td className="px-6 py-4 text-center">
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">{employee.employee_statuses?.status_name || employee.status || "-"}</span>
+                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusClass}`}>{employee.employee_statuses?.status_name || employee.status || "-"}</span>
                   </td>
                   <td className="px-6 py-4 text-center text-sm text-slate-700">{employee.start_work_date || "-"}</td>
                   <td className="px-6 py-4">

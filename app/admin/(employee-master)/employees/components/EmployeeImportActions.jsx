@@ -122,12 +122,12 @@ export default function EmployeeImportActions({ onImported }) {
       !font-semibold
       !text-white
       !shadow-md
-      !shadow-emerald-900/20
+      !shadow-amber-700/20
       !bg-gradient-to-r
-      !from-emerald-800
-      !to-green-700
-      hover:!from-emerald-900
-      hover:!to-green-800
+      !from-amber-400
+      !to-orange-600
+      hover:!from-amber-500
+      hover:!to-orange-700
       hover:!text-white
       [&_.anticon]:!text-white
       [&.ant-btn-disabled]:!text-white

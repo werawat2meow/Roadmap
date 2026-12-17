@@ -1,8 +1,8 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useState,} from "react";
-import {Form,message,Modal,} from "antd";
-import {TeamOutlined,} from "@ant-design/icons";
+import {Button,Form,message,Modal,} from "antd";
+import {DownloadOutlined,TeamOutlined,} from "@ant-design/icons";
 import { usePathname, useRouter } from "next/navigation";
 import dayjs from "dayjs";
 import MasterLayout from "@/app/admin/(employee-master)/components/master/MasterLayout";
@@ -280,6 +280,7 @@ const LIST_MASTER_KEYS = new Set([
   "departments",
   "divisions",
   "units",
+  "positionLevels",
   "employeeStatuses",
 ]);
 
@@ -1792,6 +1793,7 @@ export default function EmployeesPage() {
   const [departmentId,setDepartmentId,] = useState("");
   const [divisionId,setDivisionId] = useState("");
   const [unitId,setUnitId] = useState("");
+  const [positionLevelId,setPositionLevelId] = useState("");
   const [employeeStatusId,setEmployeeStatusId,] = useState("");
   const [employmentTypeId,setEmploymentTypeId,] = useState("");
   const [status, setStatus] =useState("");
@@ -1801,6 +1803,7 @@ export default function EmployeesPage() {
   const [saving, setSaving] =useState(false);
   const [deletingId,setDeletingId,] = useState(null);
   const [uploadLoading,setUploadLoading,] = useState(false);
+  const [exporting,setExporting,] = useState(false);
   const [modalOpen,setModalOpen,] = useState(false);
   const [modalMode,setModalMode,] = useState("create");
   const [selectedRecord,setSelectedRecord,] = useState(null);
@@ -2035,6 +2038,7 @@ export default function EmployeesPage() {
 
         if (divisionId) params.set("division_id", divisionId);
         if (unitId) params.set("unit_id", unitId);
+        if (positionLevelId) params.set("position_level_id", positionLevelId);
 
         if (employeeStatusId) {
           params.set(
@@ -2217,6 +2221,7 @@ export default function EmployeesPage() {
       departmentId,
       divisionId,
       unitId,
+      positionLevelId,
       employeeStatusId,
       employmentTypeId,
       status,
@@ -3624,6 +3629,126 @@ export default function EmployeesPage() {
     fetchStructureEmployees,
   ]);
 
+  const handleExportExcel = useCallback(async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({ all: "true", list_view: "false" });
+      const filterParams = { search: search.trim(), branch_id: branchId, department_id: departmentId, division_id: divisionId, unit_id: unitId, position_level_id: positionLevelId, employee_status_id: employeeStatusId };
+      Object.entries(filterParams).forEach(([key, value]) => { if (value) params.set(key, value); });
+
+      const response = await fetch(`/api/admin/employees?${params.toString()}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || result.error || "ไม่สามารถส่งออก Excel ได้");
+
+      const rows = Array.isArray(result.data) ? result.data : [];
+      if (!rows.length) {
+        message.info("ไม่พบข้อมูลพนักงานตามตัวกรองปัจจุบัน");
+        return;
+      }
+
+      const safeCell = (input) => {
+        if (input === null || input === undefined) return "";
+        const text = String(input);
+        return /^[=+@-]/.test(text) ? `'${text}` : text;
+      };
+      const fullName = (row, first, middle, last) => [row[first], row[middle], row[last]].filter(Boolean).join(" ");
+      const formatDate = (value) => {
+        if (!value) return "";
+        const [year, month, day] = String(value).slice(0, 10).split("-");
+        return year && month && day ? `${day}/${month}/${year}` : String(value);
+      };
+      const readableRows = rows.map((row) => ({
+        "รหัสพนักงาน": row.employee_code,
+        "ชื่อ-นามสกุล (ไทย)": fullName(row, "first_name_th", "middle_name_th", "last_name_th"),
+        "ชื่อ-นามสกุล (อังกฤษ)": fullName(row, "first_name_en", "middle_name_en", "last_name_en"),
+        "ชื่อเล่น": row.nick_name || row.nickname_th || row.nickname_en,
+        "ชื่อบริษัท": row.companies?.company_name_th || row.companies?.company_code,
+        "ชื่อสังกัด": row.branches?.branch_name || row.branches?.branch_code,
+        "แผนก": row.departments?.department_name || row.departments?.department_code,
+        "ฝ่าย": row.divisions?.division_name || row.divisions?.division_code,
+        "หน่วย": row.units?.unit_name || row.units?.unit_code,
+        "ตำแหน่ง": row.positions?.position_name || row.positions?.position_code,
+        "Level P": row.position_levels?.level_code,
+        "สถานะพนักงาน": (() => {
+          const statusCode = String(row.employee_statuses?.status_code || "").toUpperCase();
+          const statusName = String(row.employee_statuses?.status_name || "").trim();
+          const normalizedStatus = `${statusCode} ${statusName}`.toUpperCase();
+          if (normalizedStatus.includes("RESIGNED") || statusName.includes("ลาออก")) return "ลาออก";
+          if (normalizedStatus.includes("PROBATION") || statusName.includes("ทดลองงาน")) return "ทดลองงาน";
+          if (normalizedStatus.includes("ACTIVE") || statusName.includes("ปัจจุบัน")) return "พนักงานปัจจุบัน";
+          if (statusCode === "RESIGNED" || row.status === "resigned") return "ลาออก";
+          return "พนักงานปัจจุบัน";
+        })(),
+        "เพศ": row.gender,
+        "สัญชาติ": row.nationality,
+        "วันเกิด": row.birth_date,
+        "เลขบัตรประชาชน": row.citizen_id,
+        "เลขที่หนังสือเดินทาง": row.passport_no,
+        "วันหมดอายุหนังสือเดินทาง": row.passport_expire_date,
+        "เบอร์โทรศัพท์": row.phone,
+        "เบอร์มือถือ": row.mobile_phone,
+        "วันที่เริ่มงาน": formatDate(row.start_work_date || row.hire_date),
+        "หมายเหตุ": row.remark,
+      })).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, safeCell(value)])));
+
+      const ExcelJSModule = await import("exceljs");
+      const ExcelJS = ExcelJSModule.default || ExcelJSModule;
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Employees");
+      const headers = Object.keys(readableRows[0]);
+
+      worksheet.columns = headers.map((header) => ({
+        header,
+        key: header,
+        width: Math.min(36, Math.max(16, header.length + 2)),
+      }));
+      readableRows.forEach((row) => worksheet.addRow(row));
+
+      worksheet.views = [{ state: "frozen", ySplit: 1 }];
+      worksheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: headers.length },
+      };
+
+      worksheet.getRow(1).height = 24;
+      worksheet.getRow(1).eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: "FF000000" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFFFC000" },
+        };
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      });
+
+      worksheet.eachRow((row) => {
+        row.eachCell((cell) => {
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF808080" } },
+            left: { style: "thin", color: { argb: "FF808080" } },
+            bottom: { style: "thin", color: { argb: "FF808080" } },
+            right: { style: "thin", color: { argb: "FF808080" } },
+          };
+          if (row.number > 1) cell.alignment = { vertical: "middle", wrapText: true };
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = `employees-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(downloadUrl);
+      message.success(`ส่งออกข้อมูลพนักงาน ${rows.length} รายการแล้ว`);
+    } catch (error) {
+      message.error(error?.message || "ไม่สามารถส่งออก Excel ได้");
+    } finally {
+      setExporting(false);
+    }
+  }, [branchId, departmentId, divisionId, employeeStatusId, positionLevelId, search, unitId]);
+
   const canEditSelectedRecord = useMemo(() => {
     return Boolean(selectedRecord && canEdit);
   }, [selectedRecord,canEdit,]);
@@ -3662,7 +3787,12 @@ export default function EmployeesPage() {
             subtitle={isListPage ? "ค้นหาและจัดการข้อมูลพนักงาน" : "จำนวนพนักงานตามสถานะปัจจุบัน"}
             loading={loading}
             canRefresh={!isListPage}
-            extra={isListPage && canCreate ? <EmployeeImportActions onImported={handleRefresh} /> : null}
+            extra={isListPage ? <div className="flex flex-wrap items-center gap-2">
+              <Button type="primary" icon={<DownloadOutlined />} loading={exporting} onClick={() => void handleExportExcel()} className="!h-10 !rounded-xl !border-0 !px-4 !font-semibold !text-white !shadow-md !shadow-emerald-900/20 !bg-gradient-to-r !from-emerald-800 !to-green-700 hover:!from-emerald-900 hover:!to-green-800 hover:!text-white [&_.anticon]:!text-white [&.ant-btn-disabled]:!text-white">
+                ส่งออก Excel
+              </Button>
+              {canCreate && <EmployeeImportActions onImported={handleRefresh} />}
+            </div> : null}
             canCreate={isListPage && canCreate}
             createText="เพิ่มพนักงาน"
             createClassName="!from-green-500 !to-emerald-700 hover:!from-green-600 hover:!to-emerald-800"
@@ -3682,7 +3812,7 @@ export default function EmployeesPage() {
             onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             className="mb-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder:text-slate-600 outline-none focus:border-emerald-500"
           />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <select aria-label="สังกัด" value={branchId} onChange={(event) => handleBranchChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
               <option value="">ทุกสังกัด</option>
               {scopedMasterData.branches.map((item) => <option key={item.id} value={item.id}>{item.branch_name}</option>)}
@@ -3698,6 +3828,10 @@ export default function EmployeesPage() {
             <select aria-label="หน่วย" value={unitId} onChange={(event) => { setUnitId(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
               <option value="">ทุกหน่วย</option>
               {unitOptions.map((item) => <option key={item.id} value={item.id}>{item.unit_name}</option>)}
+            </select>
+            <select aria-label="Level P" value={positionLevelId} onChange={(event) => { setPositionLevelId(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุก Level P</option>
+              {scopedMasterData.positionLevels.map((item) => <option key={item.id} value={item.id}>{item.level_code}{item.level_name ? ` - ${item.level_name}` : ""}</option>)}
             </select>
             <select
               aria-label="ประเภทพนักงาน"

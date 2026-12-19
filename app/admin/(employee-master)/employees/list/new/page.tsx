@@ -51,6 +51,7 @@ const paths: Record<string, string> = {
   genders: "genders",
   nationalities: "nationalities",
   salaryComponents: "salary-components",
+  banks: "banks",
 };
 const initial = {
   employee_code: "",
@@ -83,6 +84,8 @@ const initial = {
   current_district_code: "",
   current_subdistrict_code: "",
   base_salary: "",
+  bank_id: "",
+  bank_account_no: "",
   start_work_date: "",
   branch_id: "",
   department_id: "",
@@ -218,6 +221,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
   const levels = (lists.levels || []).filter((item: Item) =>
     /^P\d+$/i.test(item.level_code || ""),
   );
+  const banks = lists.banks || [];
   const salaryComponents = lists.salaryComponents || [];
   const employeeStatusOptions = [
     ["PROBATION", "พนักงานทดลองงาน"],
@@ -974,6 +978,34 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                     {input("ชื่อตำแหน่งใหม่", "new_position_name", true)}
                   </div>
                 )}
+              </div>
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="mb-5 text-lg font-bold">บัญชีรับเงินเดือน</h2>
+              <div className="grid gap-5 md:grid-cols-2">
+                {select("ธนาคาร", "bank_id", banks, "bank_name_th")}
+                <label className="block text-sm font-semibold text-slate-900">
+                  เลขที่บัญชี
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={13}
+                    value={String(form.bank_account_no || "")}
+                    onChange={(event) => {
+                      const digits = event.target.value.replace(/\D/g, "").slice(0, 10);
+                      const formatted = digits.length <= 3
+                        ? digits
+                        : digits.length <= 4
+                          ? `${digits.slice(0, 3)}-${digits.slice(3)}`
+                          : digits.length <= 9
+                            ? `${digits.slice(0, 3)}-${digits.slice(3, 4)}-${digits.slice(4)}`
+                            : `${digits.slice(0, 3)}-${digits.slice(3, 4)}-${digits.slice(4, 9)}-${digits.slice(9)}`;
+                      change("bank_account_no", formatted);
+                    }}
+                    placeholder="123-4-56789-0"
+                    className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  />
+                </label>
               </div>
             </section>
             {initialLogin && (

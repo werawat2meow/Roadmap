@@ -135,6 +135,17 @@ export default function EmployeeListCard({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function openEmployeeForm(form) {
+    const attachmentKeys = {
+      "employment-certificate": "welfare_notice",
+      "warning-letter": "orientation_acknowledgement",
+      "probation-evaluation": "business_agreement_letter",
+      "salary-adjustment": "foreign_work_permit",
+    };
+    if (attachmentKeys[form.key] && formEmployee?.id) {
+      const params = new URLSearchParams({ employeeId: formEmployee.id, form: attachmentKeys[form.key] });
+      window.open(`/api/admin/employee-forms/attachments?${params}`, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (form.key === "asset-return" && formEmployee?.id) {
       const url = `/admin/employees/forms/asset-return?employeeId=${encodeURIComponent(formEmployee.id)}`;
       window.open(url, "_blank", "noopener,noreferrer");

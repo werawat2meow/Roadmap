@@ -49,6 +49,9 @@ type ContractApplicationRow = {
   contract_number: string | null;
   base_salary: ContractNumericValue;
   position_allowance: ContractNumericValue;
+  identity_no: string | null;
+  phone_number: string | null;
+  nationality: string | null;
 };
 
 type CompanyRow = {
@@ -61,15 +64,24 @@ type CompanyRow = {
   subdistrict_code: string | number | null;
   postcode: string | null;
   logo_path: string | null;
+  tax_id: string | null;
+  phone: string | null;
 };
 
 type EmployeeRow = {
   id: string;
+  employee_code: string | null;
+  first_name_en: string | null;
+  last_name_en: string | null;
   title_id: string | null;
   first_name_th: string;
   last_name_th: string;
   nickname_th: string | null;
   nickname_en: string | null;
+  citizen_id: string | null;
+  passport_no: string | null;
+  mobile_phone: string | null;
+  phone: string | null;
 };
 
 type TitleRow = {
@@ -91,6 +103,11 @@ type DivisionRow = {
 
 type PositionLevelRow = {
   level_code: string;
+};
+
+type NationalityRow = {
+  nationality_name_th: string | null;
+  nationality_name_en: string | null;
 };
 
 type GeothaiAddressType = "province" | "district" | "subdistrict";
@@ -247,7 +264,10 @@ async function getApprovedApplication(contractId: string): Promise<ContractAppli
       probation_days,
       contract_number,
       base_salary,
-      position_allowance
+      position_allowance,
+      identity_no,
+      phone_number,
+      nationality
     `)
     .eq("id", id)
     .maybeSingle();
@@ -311,19 +331,20 @@ export async function getEmploymentContractData(
     departmentResult,
     divisionResult,
     levelResult,
+    nationalityResult,
   ] =
     await Promise.all([
       supabaseAdmin
         .from("companies")
         .select(
-          "id, company_name_th, company_name_en, address, province_code, district_code, subdistrict_code, postcode, logo_path"
+          "id, company_name_th, company_name_en, address, province_code, district_code, subdistrict_code, postcode, logo_path, tax_id, phone"
         )
         .eq("id", application.company_id)
         .maybeSingle(),
       application.emp_id ? supabaseAdmin
         .from("employees")
         .select(
-          "id, title_id, first_name_th, last_name_th, nickname_th, nickname_en"
+          "id, employee_code, title_id, first_name_th, last_name_th, first_name_en, last_name_en, nickname_th, nickname_en, citizen_id, passport_no, mobile_phone, phone"
         )
         .eq("id", application.emp_id)
         .maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -355,6 +376,13 @@ export async function getEmploymentContractData(
             .eq("id", application.position_level_id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      application.nationality
+        ? supabaseAdmin
+            .from("nationalities")
+            .select("nationality_name_th, nationality_name_en")
+            .eq("id", application.nationality)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
   const firstError = [
@@ -364,6 +392,7 @@ export async function getEmploymentContractData(
     departmentResult.error,
     divisionResult.error,
     levelResult.error,
+    nationalityResult.error,
   ].find(Boolean);
 
   if (firstError) {
@@ -378,6 +407,7 @@ export async function getEmploymentContractData(
   const department = departmentResult.data as DepartmentRow | null;
   const division = divisionResult.data as DivisionRow | null;
   const level = levelResult.data as PositionLevelRow | null;
+  const nationality = nationalityResult.data as NationalityRow | null;
 
   if (!company || (Number(application.status) === 15 && !employee)) {
     throw new ContractDataError(
@@ -461,16 +491,19 @@ export async function getEmploymentContractData(
         companyGeothaiAddress.province?.nameEN,
         company.postcode,
       ]),
+      taxId: company.tax_id,
+      phone: company.phone,
     },
     employee: {
       id: employee?.id ?? null,
+      employeeCode: employee?.employee_code ?? null,
       prefixTH: title?.title_name_th ?? null,
       firstNameTH: sharedEmployeeNames.firstNameTH,
       lastNameTH: sharedEmployeeNames.lastNameTH,
       nicknameTH: employee?.nickname_th || application.nickname_th || null,
       prefixEN: title?.title_name_en ?? null,
-      firstNameEN: sharedEmployeeNames.firstNameEN,
-      lastNameEN: sharedEmployeeNames.lastNameEN,
+      firstNameEN: employee?.first_name_en?.trim() || sharedEmployeeNames.firstNameEN,
+      lastNameEN: employee?.last_name_en?.trim() || sharedEmployeeNames.lastNameEN,
       nicknameEN: employee?.nickname_en || application.nickname_en || null,
       addressTH: joinNonEmpty([
         application.current_address_no,
@@ -500,6 +533,9 @@ export async function getEmploymentContractData(
       salary,
       positionAllowance,
       totalSalary: combineAmount(application.base_salary, application.position_allowance),
+      nationality: nationality?.nationality_name_th || nationality?.nationality_name_en || null,
+      idOrPassport: employee?.citizen_id || employee?.passport_no || application.identity_no,
+      phone: employee?.mobile_phone || employee?.phone || application.phone_number,
     },
   };
 }

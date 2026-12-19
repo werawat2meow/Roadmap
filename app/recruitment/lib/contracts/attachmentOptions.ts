@@ -1,0 +1,35 @@
+import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
+
+export type AttachmentOptions = {
+  orientationDate?: string;
+  orientationLocation?: string;
+  businessRate?: number;
+};
+
+export function parseAttachmentOptions(keys: readonly EmploymentAttachmentKey[], raw: unknown) {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const options: AttachmentOptions = {};
+  if (keys.includes("orientation_acknowledgement")) {
+    const date = input.orientationDate;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+      return { error: "กรุณาเลือกวันที่ปฐมนิเทศให้ถูกต้อง" } as const;
+    }
+    const location = typeof input.orientationLocation === "string" ? input.orientationLocation.trim() : "";
+    if (!location || location.length > 120 || /[\r\n]/.test(location)) {
+      return { error: "กรุณากรอกสถานที่ปฐมนิเทศไม่เกิน 120 ตัวอักษร" } as const;
+    }
+    options.orientationDate = date;
+    options.orientationLocation = location;
+  }
+  if (keys.includes("business_agreement_letter")) {
+    const rate = input.businessRate;
+    const amount = typeof rate === "string" || typeof rate === "number" ? String(rate).trim() : "";
+    if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount)
+      || !Number.isSafeInteger(Math.round(Number(amount.replaceAll(",", "")) * 100))) {
+      return { error: "กรุณากรอกอัตราค่าตอบแทนตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง" } as const;
+    }
+    options.businessRate = Number(amount.replaceAll(",", ""));
+  }
+  return { options } as const;
+}

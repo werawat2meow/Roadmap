@@ -61,3 +61,4 @@ app/recruitment/lib/activity/README.md
 *.sql
 ORIENTATION_REQUIREMENTS.txt
 ORIENTATION_SCHEMA_VERIFIED.json
+/tmp

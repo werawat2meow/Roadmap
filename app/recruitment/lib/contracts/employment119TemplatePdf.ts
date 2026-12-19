@@ -1,0 +1,180 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { drawCellText, formatPdfMoney, VALUE_PADDING, type CellRect } from "@/components/employment_contract_attachments/pdfCells";
+import { replaceTemplateRuns } from "@/components/employment_contract_attachments/templateText";
+
+import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/employment-contract/types";
+import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
+import { drawCompanyLogo, formatDocumentDate, splitDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
+import type { ContractSigner, EmploymentContractData } from "./types";
+
+type TemplateData = EmploymentContractData & {
+  company: EmploymentContractData["company"] & { taxId?: string | null; phone?: string | null };
+  employee: EmploymentContractData["employee"] & { nationality?: string | null; idOrPassport?: string | null; phone?: string | null };
+};
+
+const BLACK = rgb(0.08, 0.08, 0.08);
+const TEMPLATE_PATH = path.join(process.cwd(), "app", "doc_template", "Emp_Contract_119_Template.pdf");
+const FONT_PATH = path.join(process.cwd(), "public", "fonts", "BaiJamjuree-Regular.ttf");
+
+function text(value: unknown): string { return String(value ?? "").trim(); }
+
+function drawPlainText(
+  page: PDFPage,
+  font: PDFFont,
+  value: unknown,
+  x: number,
+  y: number,
+  maxWidth: number,
+  fontSize: number,
+): void {
+  const content = text(value);
+  if (!content) return;
+  page.drawText(content, { x, y, size: fontSize, font, color: BLACK, maxWidth });
+}
+
+function drawSegmentedDate(page: PDFPage, font: PDFFont, date: [string, string, string]): void {
+  // Page 4 slot centers in PDF points, measured from the left edge.
+  const centers = [164.2, 181.8, 202.4];
+  const size = 6.5;
+  date.forEach((part, index) => {
+    const left = centers[index] - font.widthOfTextAtSize(part, size) / 2;
+    for (const offset of [0, 255]) {
+      page.drawText(part, { x: left + offset, y: 88, size, font, color: BLACK });
+    }
+  });
+}
+
+const PAGE_ONE_CELLS = {
+  contractNo: { x: 145, y: 728, width: 150, height: 30 },
+  contractDate: { x: 421, y: 728, width: 120, height: 30 },
+  companyName: { x: 151, y: 665, width: 380, height: 34 },
+  companyAddress: { x: 151, y: 640, width: 380, height: 28 },
+  taxId: { x: 151, y: 612, width: 160, height: 28 },
+  companyPhone: { x: 407, y: 612, width: 135, height: 28 },
+  signerName: { x: 151, y: 583, width: 170, height: 28 },
+  signerPosition: { x: 407, y: 583, width: 135, height: 28 },
+  employeeNameTh: { x: 163, y: 525, width: 142, height: 28 },
+  nickname: { x: 407, y: 525, width: 135, height: 28 },
+  employeeNameEn: { x: 163, y: 496, width: 142, height: 28 },
+  nationality: { x: 407, y: 496, width: 135, height: 28 },
+  idOrPassport: { x: 163, y: 467, width: 142, height: 28 },
+  employeePhone: { x: 407, y: 467, width: 135, height: 28 },
+  employeeAddress: { x: 163, y: 436, width: 380, height: 28 },
+  position: { x: 163, y: 377, width: 142, height: 28 },
+  level: { x: 407, y: 377, width: 135, height: 28 },
+  department: { x: 163, y: 348, width: 142, height: 28 },
+  divisionUnit: { x: 407, y: 348, width: 135, height: 28 },
+  startDate: { x: 163, y: 319, width: 142, height: 28 },
+  endDate: { x: 407, y: 319, width: 135, height: 28 },
+  probationaryAgreement: { x: 163, y: 285, width: 380, height: 55 },
+  salary: { x: 131, y: 220, width: 66, height: 28 },
+  positionAllowance: { x: 334, y: 220, width: 66, height: 28 },
+  total: { x: 132, y: 163, width: 423, height: 28 },
+} satisfies Record<string, CellRect>;
+
+function drawSignatureName(page: PDFPage, font: PDFFont, value: unknown, centerX: number): void {
+  const content = text(value).replace(/\s+/g, " ");
+  if (!content) return;
+  // Page 4 has 90 pt dotted lines inside the printed parentheses.
+  const size = Math.min(7.5, 88 / font.widthOfTextAtSize(content, 1));
+  const x = centerX - font.widthOfTextAtSize(content, size) / 2;
+  page.drawText(content, { x, y: 126.5, size, font, color: BLACK });
+}
+
+function drawContractNoHeader(page: PDFPage, font: PDFFont, contractNo: unknown): void {
+  drawPlainText(page, font, contractNo, 520, 814, 65, 6.5);
+}
+
+function fullName(prefix: string | null | undefined, first: string | null | undefined, last: string | null | undefined): string {
+  return [prefix, first, last].map(text).filter(Boolean).join(" ");
+}
+
+async function drawTemplateFields(
+  pdf: PDFDocument,
+  font: PDFFont,
+  data: TemplateData,
+  signer: ContractSigner,
+  attachmentKeys: readonly EmploymentAttachmentKey[],
+): Promise<void> {
+  const [first, second, , last] = pdf.getPages();
+  const contractDate = formatDocumentDate(data.contract.contractDateTH, "numeric");
+  // Use the same encoded ค.ศ. and C.E. as the start/end labels.
+  replaceTemplateRuns(first, [
+    ["<000B00A10011>-10<00AB0011>6<000C>] TJ", "<000B00870011>-10<00AB0011>6<000C>] TJ"],
+    ["(at)4(e )4(\\()-4(B)7(.)6(E)", "(at)4(e )4(\\()-4(C)7(.)6(E)"],
+  ]);
+
+  for (const page of pdf.getPages().slice(0, 4)) {
+    drawContractNoHeader(page, font, data.contract.contractNo);
+  }
+
+  drawCellText({ page: first, font, value: data.contract.contractNo, cell: PAGE_ONE_CELLS.contractNo, fontSize: 8 });
+  drawCellText({ page: first, font, value: contractDate, cell: PAGE_ONE_CELLS.contractDate, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: `${data.company.nameTH}\n${data.company.nameEN}`, cell: PAGE_ONE_CELLS.companyName, fontSize: 8, horizontalAlign: "left", paddingLeft: VALUE_PADDING, lineHeight: 12 });
+  drawCellText({ page: first, font, value: data.company.addressTH, cell: PAGE_ONE_CELLS.companyAddress, fontSize: 7.2, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+  drawCellText({ page: first, font, value: data.company.taxId, cell: PAGE_ONE_CELLS.taxId, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: data.company.phone, cell: PAGE_ONE_CELLS.companyPhone, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: signer.nameTH, cell: PAGE_ONE_CELLS.signerName, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: signer.positionTH, cell: PAGE_ONE_CELLS.signerPosition, fontSize: 7.5 });
+
+  drawCellText({ page: first, font, value: fullName(data.employee.prefixTH, data.employee.firstNameTH, data.employee.lastNameTH), cell: PAGE_ONE_CELLS.employeeNameTh, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: data.employee.nicknameTH, cell: PAGE_ONE_CELLS.nickname, fontSize: 7.5 });
+  const englishName = fullName(null, data.employee.firstNameEN, data.employee.lastNameEN);
+  if (englishName && !/[ก-๛]/.test(englishName)) {
+    drawCellText({ page: first, font, value: fullName(data.employee.prefixEN, data.employee.firstNameEN, data.employee.lastNameEN), cell: PAGE_ONE_CELLS.employeeNameEn, fontSize: 7.2 });
+  }
+  drawCellText({ page: first, font, value: data.employee.nationality, cell: PAGE_ONE_CELLS.nationality, fontSize: 7.2 });
+  drawCellText({ page: first, font, value: data.employee.idOrPassport, cell: PAGE_ONE_CELLS.idOrPassport, fontSize: 7.2 });
+  drawCellText({ page: first, font, value: data.employee.phone, cell: PAGE_ONE_CELLS.employeePhone, fontSize: 7.2 });
+  drawCellText({ page: first, font, value: data.employee.addressTH, cell: PAGE_ONE_CELLS.employeeAddress, fontSize: 7.1, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+
+  drawCellText({ page: first, font, value: data.employee.positionTH, cell: PAGE_ONE_CELLS.position, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: data.employee.level, cell: PAGE_ONE_CELLS.level, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: data.employee.departmentTH, cell: PAGE_ONE_CELLS.department, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: data.employee.divisionTH, cell: PAGE_ONE_CELLS.divisionUnit, fontSize: 7.5 });
+  drawCellText({ page: first, font, value: formatDocumentDate(data.contract.startDateTH, "numeric"), cell: PAGE_ONE_CELLS.startDate, fontSize: 7.2 });
+  drawCellText({ page: first, font, value: formatDocumentDate(data.contract.endDateTH, "numeric"), cell: PAGE_ONE_CELLS.endDate, fontSize: 7.2 });
+
+  drawCellText({ page: first, font, value: formatPdfMoney(data.employee.salary), cell: PAGE_ONE_CELLS.salary, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+  drawCellText({ page: first, font, value: formatPdfMoney(data.employee.positionAllowance), cell: PAGE_ONE_CELLS.positionAllowance, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+  drawCellText({ page: first, font, value: formatPdfMoney(data.employee.totalSalary), cell: PAGE_ONE_CELLS.total, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+
+  await drawCompanyLogo(pdf, first, data.company.logo, 48, 755, 75, 60);
+
+  // Only the original six attachments have printed checkboxes on page 2.
+  const attachmentCheckboxes: Partial<Record<EmploymentAttachmentKey, { x: number; y: number }>> = {
+    welfare_notice: { x: 51, y: 765 },
+    internal_management_authority: { x: 318, y: 765 },
+    business_agreement_letter: { x: 51, y: 737 },
+    work_permit_deposit_letter: { x: 318, y: 737 },
+    special_compensation_letter: { x: 51, y: 709 },
+    income_tax_allowance: { x: 318, y: 709 },
+  };
+  for (const key of attachmentKeys) {
+    const point = attachmentCheckboxes[key];
+    if (point) {
+      second.drawLine({ start: { x: point.x + 1, y: point.y + 5 }, end: { x: point.x + 4, y: point.y + 2 }, thickness: 1.2, color: BLACK });
+      second.drawLine({ start: { x: point.x + 4, y: point.y + 2 }, end: { x: point.x + 10, y: point.y + 10 }, thickness: 1.2, color: BLACK });
+    }
+  }
+
+  drawSignatureName(last, font, signer.nameTH, 170);
+  drawSignatureName(last, font, fullName(data.employee.prefixTH, data.employee.firstNameTH, data.employee.lastNameTH), 425);
+  drawSegmentedDate(last, font, splitDocumentDate(data.contract.contractDateTH));
+}
+
+export async function renderEmployment119TemplatePdf(
+  data: EmploymentContractData,
+  signer: ContractSigner,
+  _signatureType: EmployerSignatureType,
+  attachmentKeys: readonly EmploymentAttachmentKey[] = [],
+): Promise<Uint8Array> {
+  const pdf = await PDFDocument.load(await readFile(TEMPLATE_PATH));
+  pdf.registerFontkit(fontkit);
+  const font = await pdf.embedFont(await readFile(FONT_PATH), { subset: true });
+  await drawTemplateFields(pdf, font, data as TemplateData, signer, attachmentKeys);
+  return pdf.save();
+}

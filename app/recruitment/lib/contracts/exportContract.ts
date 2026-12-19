@@ -1,14 +1,55 @@
-import { renderToBuffer } from "@react-pdf/renderer";
-import { EmploymentContractDocument, fetchImageAsDataUri } from "@/app/recruitment/components/pdf/employment-contract/EmploymentContractDocument";
 import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/employment-contract/types";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { orientationAccess } from "../orientation/access";
+import { orientationData } from "../orientation/readData.mjs";
 import { buildEmploymentContractData, getContractSigners } from "./contractData";
 import { ensureContractNumberForApplication } from "./contractNumber";
 import { persistContractExportChoice } from "./contractExportChoice.mjs";
 import { authorizeContractAccess, contractDataErrorResponse, contractErrorResponse } from "./contractApi";
 import { filenamePart } from "./contractFilename";
+import type { AttachmentOptions } from "./attachmentOptions";
+import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
+import { renderEmployment119TemplatePdf } from "./employment119TemplatePdf";
+import {
+  getEmploymentAttachmentDefinition,
+  mergeEmploymentContractPdfs,
+  renderEmploymentAttachment,
+  type EmploymentAttachmentInput,
+  type EmploymentAttachmentKey,
+} from "@/components/employment_contract_attachments";
 
-export async function exportContractPdf(id: string, signerId: string, signatureType: EmployerSignatureType, requestUrl: string) {
+async function orientationFields(applicationId: string, options: AttachmentOptions): Promise<Partial<EmploymentAttachmentInput>> {
+  const guard = await orientationAccess("export");
+  if (!guard.ok || !("applyEmployeeScope" in guard) || typeof guard.applyEmployeeScope !== "function") return {};
+  const { rows } = await orientationData(supabaseAdmin, guard, { applicationId });
+  const row = rows[0];
+  if (!row?.session_id || ["absent", "rescheduled"].includes(row.attendance_status)) return {};
+  if (row.orientation_date !== options.orientationDate || row.location_name?.trim() !== options.orientationLocation) return {};
+  const fields: Partial<EmploymentAttachmentInput> = {};
+  const { data, error } = await supabaseAdmin.from("recruit_orientation_facilitators")
+    .select("employee_id").eq("session_id", row.session_id).limit(2);
+  if (error) throw error;
+  // A single printed HR line cannot identify which of several presenters signs.
+  if (data?.length === 1 && data[0].employee_id) {
+    const query = supabaseAdmin.from("employees").select("first_name_th,last_name_th,first_name_en,last_name_en")
+      .eq("id", data[0].employee_id).eq("is_deleted", false);
+    const result = await guard.applyEmployeeScope(query).maybeSingle();
+    if (result.error) throw result.error;
+    const hr = result.data;
+    if (hr) fields.orientationPresenter = [hr.first_name_th, hr.last_name_th].filter(Boolean).join(" ")
+      || [hr.first_name_en, hr.last_name_en].filter(Boolean).join(" ");
+  }
+  return fields;
+}
+
+export async function exportContractPdf(
+  id: string,
+  signerId: string,
+  signatureType: EmployerSignatureType,
+  requestUrl: string,
+  attachmentKeys: readonly EmploymentAttachmentKey[] = [],
+  options: AttachmentOptions = {},
+) {
   try {
     const authorization = await authorizeContractAccess(id);
     if (!authorization.ok) return { error: authorization.response };
@@ -21,8 +62,57 @@ export async function exportContractPdf(id: string, signerId: string, signatureT
     const latestAuthorization = await authorizeContractAccess(id);
     if (!latestAuthorization.ok) return { error: latestAuthorization.response };
     data.contract.contractNo = await ensureContractNumberForApplication(id);
-    const logoDataUri = await fetchImageAsDataUri(data.company.logo);
-    const buffer = await renderToBuffer(EmploymentContractDocument({ data, logoDataUri, employerSignatureType: signatureType }));
+    const contractBuffer = await renderEmployment119TemplatePdf(data, signer, signatureType, attachmentKeys);
+    const attachments = [];
+    const attachmentInput: EmploymentAttachmentInput = {
+      employeeId: data.employee.id,
+      orientationDate: options.orientationDate,
+      orientationLocation: options.orientationLocation,
+      businessRate: options.businessRate,
+      businessRateWords: options.businessRate === undefined ? undefined : [
+        numberToThaiBahtText(options.businessRate),
+        numberToEnglishBahtText(options.businessRate),
+      ].join("\n"),
+      employeeCode: data.employee.employeeCode,
+      employeeNameTh: `${data.employee.prefixTH || ""} ${data.employee.firstNameTH} ${data.employee.lastNameTH}`.trim(),
+      employeeNameEn: `${data.employee.prefixEN || ""} ${data.employee.firstNameEN || ""} ${data.employee.lastNameEN || ""}`.trim(),
+      nickname: data.employee.nicknameTH,
+      nationality: data.employee.nationality,
+      idOrPassport: data.employee.idOrPassport,
+      employeePhone: data.employee.phone,
+      employeeAddressTh: data.employee.addressTH,
+      companyNameTh: data.company.nameTH,
+      companyNameEn: data.company.nameEN,
+      companyLogo: data.company.logo,
+      companyAddressTh: data.company.addressTH,
+      companyAddressEn: data.company.addressEN,
+      companyTaxId: data.company.taxId,
+      companyPhone: data.company.phone,
+      position: data.employee.positionTH,
+      level: data.employee.level,
+      department: data.employee.departmentTH,
+      divisionUnit: data.employee.divisionTH,
+      startDate: data.contract.startDateTH,
+      endDate: data.contract.endDateTH,
+      contractNo: data.contract.contractNo,
+      contractDate: data.contract.contractDateTH,
+      salary: data.employee.salary,
+      positionAllowance: data.employee.positionAllowance,
+      totalSalary: data.employee.totalSalary,
+      signerName: signer.nameTH,
+      signerPosition: signer.positionTH,
+    };
+    for (const key of attachmentKeys) {
+      const definition = getEmploymentAttachmentDefinition(key);
+      if (!definition?.available) throw new Error(`เอกสารแนบ ${key} ยังไม่มี template`);
+      const input = key === "orientation_acknowledgement"
+        ? { ...attachmentInput, ...await orientationFields(id, options) }
+        : attachmentInput;
+      attachments.push(await renderEmploymentAttachment(key, input));
+    }
+    const buffer = attachments.length
+      ? await mergeEmploymentContractPdfs(contractBuffer, attachments)
+      : contractBuffer;
     await persistContractExportChoice(supabaseAdmin, id, signer.id, signatureType);
     const name = filenamePart(`${data.employee.firstNameTH} ${data.employee.lastNameTH}`) || "employee";
     const number = filenamePart(data.contract.contractNo) || "contract";

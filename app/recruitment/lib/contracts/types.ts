@@ -38,9 +38,12 @@ export interface EmploymentContractBaseData {
     addressTH: NullableText;
     /** Built from companies.address/postcode and English names returned by geothai. */
     addressEN: NullableText;
+    taxId?: NullableText;
+    phone?: NullableText;
   };
   employee: {
     id: NullableText;
+    employeeCode?: NullableText;
     prefixTH: NullableText;
     firstNameTH: string;
     lastNameTH: string;
@@ -65,6 +68,9 @@ export interface EmploymentContractBaseData {
     salary: number | null;
     positionAllowance: number | null;
     totalSalary: number | null;
+    nationality?: NullableText;
+    idOrPassport?: NullableText;
+    phone?: NullableText;
   };
 }
 

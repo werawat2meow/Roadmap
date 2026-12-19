@@ -1,0 +1,1 @@
+export { renderIncomeTaxAllowance } from "../incomeTaxAllowance";

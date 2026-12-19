@@ -1,0 +1,1 @@
+export { renderWelfareNotice } from "../welfareNotice";

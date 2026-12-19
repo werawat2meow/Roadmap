@@ -1,0 +1,1 @@
+export { renderWorkPermitDepositLetter } from "../workPermitDepositLetter";

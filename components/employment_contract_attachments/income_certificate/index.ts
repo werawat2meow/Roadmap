@@ -1,0 +1,79 @@
+import { formatPdfMoney } from "../pdfCells";
+import type { PDFFont, PDFPage } from "pdf-lib";
+import { drawCompanyHeader } from "../companyHeader";
+import { copySinglePage, embedAttachmentFont, loadTemplate } from "../pdfHelpers";
+import { drawTopText, formatGregorianDate, moneyText, numberValue } from "../pdfFormHelpers";
+import { benefitFields, type IncomeCertificateEmployeeData, type IncomeCertificateFormData } from "./types";
+
+const TEMPLATE = "Income_Certificate_Template.pdf";
+
+function drawCell(page: PDFPage, font: PDFFont, value: unknown, x: number, top: number, width: number, size = 7.2, align: "left" | "center" | "right" = "left") {
+  drawTopText(page, font, value, x, top, width, size, align);
+}
+
+function drawMoneyCell(page: PDFPage, font: PDFFont, value: unknown, x: number, top: number, width: number) {
+  drawCell(page, font, moneyText(value), x, top, width, 7, "right");
+}
+
+export async function renderIncomeCertificate(
+  employee: IncomeCertificateEmployeeData,
+  form: IncomeCertificateFormData,
+  referenceNo: string,
+): Promise<Uint8Array> {
+  const source = await loadTemplate(TEMPLATE);
+  const pdf = await copySinglePage(source, 0);
+  const page = pdf.getPages()[0];
+  const font = await embedAttachmentFont(pdf);
+  await drawCompanyHeader(pdf, page, font, employee.company, "income");
+  const variableRows = form.variableIncome.slice(0, 6);
+  const variableTotal = variableRows.reduce((sum, row) => sum + numberValue(row.amount), 0);
+  const variableAverage = variableRows.length ? variableTotal / variableRows.length : 0;
+
+  drawCell(page, font, referenceNo, 96, 98, 180, 7);
+  drawCell(page, font, formatGregorianDate(form.issueDate), 469, 108, 84, 7, "right");
+
+  drawCell(page, font, employee.employeeNameTh, 164, 213, 380, 7.2);
+  drawCell(page, font, employee.idOrPassport, 164, 228, 130, 7.2);
+  drawCell(page, font, employee.employeeCode, 419, 228, 130, 7.2);
+  drawCell(page, font, employee.position, 164, 243, 130, 7.2);
+  drawCell(page, font, employee.level, 419, 243, 130, 7.2);
+  drawCell(page, font, employee.department, 164, 258, 130, 7.2);
+  drawCell(page, font, employee.employmentStatus, 419, 258, 130, 7.2);
+  drawCell(page, font, formatGregorianDate(employee.startDate), 164, 273, 130, 7.2);
+
+  drawMoneyCell(page, font, employee.salary, 204, 342, 82);
+  drawMoneyCell(page, font, employee.positionAllowance, 204, 357, 82);
+  drawCell(page, font, formatPdfMoney(employee.specialAllowance), 204, 372, 82, 7, "right");
+  drawMoneyCell(page, font, employee.fuelAllowance, 204, 387, 82);
+  drawMoneyCell(page, font, form.otherIncome, 204, 402, 82);
+  drawMoneyCell(page, font, employee.salary + employee.positionAllowance + employee.livingAllowance + employee.specialAllowance + employee.fuelAllowance + numberValue(form.otherIncome), 204, 417, 82);
+
+  variableRows.forEach((row, index) => {
+    const top = 342 + index * 14.55;
+    drawCell(page, font, row.month, 307, top, 75, 6.5, "center");
+    drawCell(page, font, row.type, 385, top, 90, 6.2, "center");
+    drawMoneyCell(page, font, row.amount, 481, top, 68);
+  });
+  drawMoneyCell(page, font, variableTotal, 481, 429.5, 68);
+  drawMoneyCell(page, font, variableAverage, 481, 444.5, 68);
+
+  const benefits = form.additionalBenefits || [];
+  for (let index = 0; index < 8; index++) {
+    const field = benefitFields[index];
+    const benefitValue = field
+      ? formatPdfMoney(employee[field])
+      : benefits[index]?.value;
+    // UI order goes down the left column, then down the right.
+    const left = index < 4;
+    const top = 517 + (index % 4) * 14.5;
+    // The travel row already contains "จ่ายตามจริง".
+    const x = left ? 190 : index === 4 ? 480 : 446;
+    drawCell(page, font, benefitValue, x, top, (left ? 295 : 550) - x, 6.2, "center");
+  }
+
+  drawCell(page, font, form.hrSignerName, 413, 700, 86, 7, "center");
+  drawCell(page, font, formatGregorianDate(form.hrSignerDate), 413, 722, 86, 7, "center");
+
+  return pdf.save();
+}
+

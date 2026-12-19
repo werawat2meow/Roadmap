@@ -1,8 +1,9 @@
+import { drawCompanyHeader } from "./companyHeader";
 import type { PDFDocument } from "pdf-lib";
 import { drawCellText, formatPdfMoney, VALUE_PADDING } from "./pdfCells";
 import { replaceTemplateRuns } from "./templateText";
 
-import { copyAllPages, drawAttachmentText, drawCompanyLogo, embedAttachmentFont, formatDocumentDate, loadTemplate, splitDocumentDate, value } from "./pdfHelpers";
+import { copyAllPages, drawAttachmentText, embedAttachmentFont, formatDocumentDate, loadTemplate, splitDocumentDate, value } from "./pdfHelpers";
 import type { EmploymentAttachmentInput, RenderedEmploymentAttachment } from "./types";
 
 export async function renderBusinessAgreementLetter(
@@ -23,17 +24,17 @@ export async function renderBusinessAgreementLetter(
     drawAttachmentText(first, font, "5", x, y, 5.8);
   }
 
-  await drawCompanyLogo(pdf, first, input.companyLogo, 44, 757, 52, 48);
-  const addressEn = value(input.companyAddressEn);
-  const header = [input.companyNameEn, input.companyNameTh, input.companyAddressTh,
-    /[ก-๛]/.test(addressEn) ? "" : addressEn].map(value).filter(Boolean);
-  header.forEach((line, index) => {
-    drawCellText({
-      page: first, font, value: line, horizontalAlign: "left",
-      cell: { x: 103, y: 775 + ((header.length - 1) / 2 - index) * 12, width: 445, height: 12 },
-      fontSize: 7, maxLines: 1,
-    });
-  });
+  await drawCompanyHeader(pdf, first, font, input.companyHeader ?? {
+    company_code: "",
+    logo_path: input.companyLogo ?? null,
+    company_name_en: input.companyNameEn ?? null,
+    company_name_th: input.companyNameTh ?? "",
+    address: input.companyAddressTh || input.companyAddressEn || null,
+    subdistrict: null, district: null, province: null, postcode: null,
+    tax_id: input.companyTaxId ?? null,
+    phone: input.companyPhone ?? null,
+    email: null,
+  }, "business");
 
   function cell(content: unknown, x: number, bottom: number, width: number, height: number, left = false) {
     drawCellText({

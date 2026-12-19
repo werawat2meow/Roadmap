@@ -25,73 +25,87 @@ const PAGE_SIZE = 10;
 const employeeForms = [
   {
     key: "employment-contract",
-    title: "สัญญาจ้างงาน",
+    title: "แบบฟอร์มรับรองเงินเดือน",
     description: "ออกแบบและจัดทำสัญญาจ้าง",
     icon: FileText,
     tone: "from-emerald-500 to-teal-600",
   },
   {
     key: "employment-certificate",
-    title: "หนังสือรับรองการทำงาน",
+    title: "แบบฟอร์มแจ้งสวัสดิการ",
     description: "ออกหนังสือรับรองข้อมูลพนักงาน",
     icon: FileBadge,
     tone: "from-sky-500 to-blue-600",
   },
   {
     key: "salary-certificate",
-    title: "หนังสือรับรองเงินเดือน",
+    title: "แบบฟอร์มแจ้งอำนาจการบริหารงาน",
     description: "สร้างเอกสารรับรองเงินเดือน",
     icon: HandCoins,
     tone: "from-violet-500 to-indigo-600",
   },
   {
     key: "warning-letter",
-    title: "หนังสือเตือน",
+    title: "แบบฟอร์มรับทราบการปฐมนิเทศน์",
     description: "จัดทำเอกสารแจ้งเตือนพนักงาน",
     icon: ShieldCheck,
     tone: "from-rose-500 to-red-600",
   },
   {
+    key: "employment-clearance",
+    title: "แบบฟอร์มผ่านงาน",
+    description: "จัดทำเอกสารรับรองการผ่านงาน",
+    icon: FileBadge,
+    tone: "from-blue-500 to-indigo-600",
+  },
+      {
+    key: "asset-return",
+    title: "แบบฟอร์มการรับ - คืนทรัพย์สิน",
+    description: "จัดทำเอกสารส่งมอบงานก่อนพ้นสภาพ",
+    icon: ClipboardCheck,
+    tone: "from-slate-500 to-slate-700",
+  },
+  {
+    key: "resignation",
+    title: "แบบฟอร์มแจ้งลาออก",
+    description: "จัดทำเอกสารแจ้งลาออก",
+    icon: FilePenLine,
+    tone: "from-orange-500 to-red-600",
+  },
+  {
+    key: "resignation-interview",
+    title: "แบบฟอร์มสัมภาษณ์การลาออก",
+    description: "จัดทำแบบฟอร์มสัมภาษณ์พนักงานก่อนลาออก",
+    icon: UserRound,
+    tone: "from-amber-500 to-orange-600",
+  },
+  {
     key: "probation-evaluation",
-    title: "แบบประเมินทดลองงาน",
+    title: "หนังสือแนบท้ายสัญญาข้อตกลงในการปกป้องธุรกิจ",
     description: "เปิดแบบฟอร์มประเมินทดลองงาน",
     icon: ClipboardCheck,
     tone: "from-orange-500 to-amber-600",
   },
   {
     key: "salary-adjustment",
-    title: "แบบปรับเงินเดือน",
+    title: "หนังสือแนบท้ายใบอนุญาติทำงานต่างชาติ",
     description: "จัดทำเอกสารปรับค่าตอบแทน",
     icon: BadgeCheck,
     tone: "from-cyan-500 to-blue-600",
   },
   {
     key: "employee-information",
-    title: "แบบข้อมูลพนักงาน",
+    title: "หนังสือแนบท้ายอุบัติเหตุในการขับรถ",
     description: "รวบรวมข้อมูลประจำตัวพนักงาน",
     icon: IdCard,
     tone: "from-fuchsia-500 to-pink-600",
   },
   {
     key: "leave-request",
-    title: "แบบคำขอลา",
+    title: "หนังสือแบบฟอร์ม ทริปพนักงาน",
     description: "จัดทำแบบฟอร์มคำขอลา",
     icon: NotebookPen,
     tone: "from-lime-500 to-green-600",
-  },
-  {
-    key: "resignation",
-    title: "แบบแจ้งลาออก",
-    description: "จัดทำเอกสารแจ้งลาออก",
-    icon: FilePenLine,
-    tone: "from-orange-500 to-red-600",
-  },
-  {
-    key: "asset-return",
-    title: "ฟอร์มการรับ - คืนทรัพย์สิน",
-    description: "จัดทำเอกสารส่งมอบงานก่อนพ้นสภาพ",
-    icon: ClipboardCheck,
-    tone: "from-slate-500 to-slate-700",
   },
 ];
 
@@ -121,6 +135,17 @@ export default function EmployeeListCard({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function openEmployeeForm(form) {
+    const attachmentKeys = {
+      "employment-certificate": "welfare_notice",
+      "warning-letter": "orientation_acknowledgement",
+      "probation-evaluation": "business_agreement_letter",
+      "salary-adjustment": "foreign_work_permit",
+    };
+    if (attachmentKeys[form.key] && formEmployee?.id) {
+      const params = new URLSearchParams({ employeeId: formEmployee.id, form: attachmentKeys[form.key] });
+      window.open(`/api/admin/employee-forms/attachments?${params}`, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (form.key === "asset-return" && formEmployee?.id) {
       const url = `/admin/employees/forms/asset-return?employeeId=${encodeURIComponent(formEmployee.id)}`;
       window.open(url, "_blank", "noopener,noreferrer");
@@ -212,7 +237,7 @@ export default function EmployeeListCard({
                               type="button"
                               title="ออกแบบฟอร์ม"
                               onClick={() => setFormEmployee(employee)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-yellow-300 bg-gradient-to-r from-yellow-400 to-amber-500 px-2.5 py-1 text-[11px] font-bold text-black shadow-sm transition hover:-translate-y-0.5 hover:from-yellow-500 hover:to-amber-600"
                             >
                               <FilePenLine size={13} />
                               ออกแบบฟอร์ม

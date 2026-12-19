@@ -150,16 +150,16 @@ export default function AssetReturnFormPage() {
     }
   }
 
-  return <main className="min-h-screen bg-slate-100 p-4 text-slate-900 sm:p-8">
-    <div className="mx-auto w-full max-w-[1600px]">
+  return <main className="min-h-screen min-w-0 overflow-x-hidden bg-slate-100 p-4 text-slate-900 sm:p-8">
+    <div className="mx-auto w-full min-w-0 max-w-[1600px]">
       <header className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-r from-slate-950 via-slate-800 to-emerald-800 p-6 text-white shadow-xl">
         <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Employee Form</p><h1 className="mt-2 text-2xl font-black">ฟอร์มการรับ - คืนทรัพย์สิน</h1><p className="mt-1 text-sm text-slate-200">{loading ? "กำลังโหลดข้อมูลพนักงาน..." : employee ? `${employee.full_name} · ${employeeSubtitle}` : ""}</p></div>
         <button type="button" disabled={loading || !employee} onClick={openFormModal} className="cursor-pointer rounded-xl bg-white/15 px-4 py-3 text-sm font-bold text-white ring-1 ring-white/30 hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-50">กรอกข้อมูลลงฟอร์ม</button>
       </header>
       {error && <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</div>}
-      <section className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-black">Preview แบบฟอร์ม</h2><p className="text-sm text-slate-500">สร้างได้ทั้งแบบฟอร์มเปล่าและแบบมีข้อมูล โดยไม่บันทึก Database</p></div><button type="button" disabled={loading || generating || !employee} onClick={createPdf} className="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{generating ? "กำลังสร้าง PDF..." : "สร้าง Preview PDF"}</button></div>
-        <div className="min-h-[820px] overflow-hidden rounded-2xl bg-slate-800 p-2 sm:p-4">{pdfUrl ? <iframe title="ตัวอย่างฟอร์มการรับ - คืนทรัพย์สิน" src={pdfUrl} className="h-[84vh] min-h-[780px] w-full rounded-2xl border-0 bg-white" /> : <div className="flex min-h-[780px] items-center justify-center rounded-2xl bg-slate-50 text-center text-sm text-slate-500">กด “กรอกข้อมูลลงฟอร์ม” เพื่อกรอกข้อมูล หรือสร้าง Preview PDF เปล่า</div>}</div>
+      <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-black">Preview แบบฟอร์ม</h2><p className="text-sm text-slate-500">สร้างได้ทั้งแบบฟอร์มเปล่าและแบบมีข้อมูล โดยไม่บันทึก Database</p></div><button type="button" disabled={loading || generating || !employee} onClick={createPdf} className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 via-red-600 to-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-red-200 disabled:cursor-not-allowed disabled:opacity-50">{generating ? "กำลังสร้าง PDF..." : "สร้าง Preview PDF"}</button></div>
+        <div className="min-h-[820px] min-w-0 overflow-hidden rounded-2xl bg-slate-800 p-2 sm:p-4">{pdfUrl ? <iframe title="ตัวอย่างฟอร์มการรับ - คืนทรัพย์สิน" src={`${pdfUrl}#page=1&zoom=page-width`} className="block h-[84vh] min-h-[780px] min-w-0 w-full max-w-full rounded-2xl border-0 bg-white" /> : <div className="flex min-h-[780px] items-center justify-center rounded-2xl bg-slate-50 text-center text-sm text-slate-500">กด “กรอกข้อมูลลงฟอร์ม” เพื่อกรอกข้อมูล หรือสร้าง Preview PDF เปล่า</div>}</div>
       </section>
 
       {modalOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="asset-form-modal-title">

@@ -12,6 +12,16 @@ export const dynamic = "force-dynamic";
 
 const text = (value: unknown) => String(value ?? "").trim();
 
+function formatDateDMY(value: unknown) {
+  const date = text(value);
+  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+  if (!match) return date;
+
+  const [, year, month, day] = match;
+  return `${day}-${month}-${year}`;
+}
+
 function employeeName(employee: Record<string, unknown>) {
   return (
     [employee.first_name_th, employee.middle_name_th, employee.last_name_th]
@@ -200,7 +210,8 @@ export async function POST(request: Request) {
     );
     drawValue(page, font, employeeView?.level_code, 511, 714, 62, 7);
     drawValue(page, font, employeeView?.employee_code, 76, 687, 48, 7);
-    drawValue(page, font, employeeView?.start_work_date, 173, 687, 120, 7);
+    const startWorkDate = formatDateDMY(employeeView?.start_work_date);
+    drawValue(page, font, startWorkDate, 173, 687, 120, 7);
 
     const rows = Array.isArray(form.assets) ? form.assets : [];
     rows.forEach((row: Record<string, unknown>) => {

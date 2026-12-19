@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
+  FileBarChart,
   ChevronLeft,
   LayoutDashboard,
   LogOut,
@@ -103,6 +104,15 @@ export default function EmployeeSidebar({
           >
             <UserRoundX size={20} className="shrink-0" />
             <span className={collapsed ? "lg:hidden" : ""}>Resigned Employees</span>
+          </Link>
+          <Link
+            href="/admin/employees/reports"
+            title="Reports"
+            onClick={() => setMobileOpen(false)}
+            className={`relative flex items-center gap-3 rounded-lg py-3 font-medium transition-colors ${collapsed ? "px-5 lg:justify-center lg:px-0" : "px-5"} ${pathname === "/admin/employees/reports" ? "bg-gray-800 text-white before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-1 before:rounded-r before:bg-emerald-500" : "text-gray-400 hover:bg-gray-800 hover:text-white"}`}
+          >
+            <FileBarChart size={20} className="shrink-0" />
+            <span className={collapsed ? "lg:hidden" : ""}>Reports</span>
           </Link>
           <Link
             href="/admin/employees/settings"

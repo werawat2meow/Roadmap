@@ -64,7 +64,9 @@ export default function EmploymentContractPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [search, setSearch] = useState("");
-  const [pdfUrl, setPdfUrl] = useState("/Contract.pdf");
+  const [pdfUrl, setPdfUrl] = useState(
+    "/roadmap/api/employment-contract/template",
+  );
   const [fields, setFields] = useState<ContractFields>({});
   const [contracts, setContracts] = useState<ContractHistory[]>([]);
   const [activeContractId, setActiveContractId] = useState("");
@@ -100,7 +102,7 @@ export default function EmploymentContractPage() {
   async function selectEmployee(employeeId: string) {
     setSelectedId(employeeId);
     setFields({});
-    setPdfUrl("/Contract.pdf");
+    setPdfUrl("/roadmap/api/employment-contract/template");
     setContracts([]);
     setActiveContractId("");
     setIsNewContract(false);
@@ -392,11 +394,17 @@ export default function EmploymentContractPage() {
             )}
           </div>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 p-3 shadow-sm">
-            <iframe
+            {pdfUrl ? (
+              <iframe
               title="ตัวอย่างสัญญาจ้าง"
               src={pdfUrl}
               className="h-[1600px] min-h-[calc(100vh-120px)] w-full rounded-xl bg-white"
-            />
+              />
+            ) : (
+              <div className="flex min-h-[calc(100vh-120px)] items-center justify-center rounded-xl bg-white text-[0px] text-slate-400" aria-label="Select an employee to preview the employment contract">
+                à¹€à¸¥à¸·à¸­à¸à¸žà¸™à¸±à¸à¸‡à¸²à¸™à¹€à¸žà¸·à¹ˆà¸­à¸”à¸¹à¸•à¸±à¸§à¸­à¸¢à¹ˆà¸²à¸‡à¸ªà¸±à¸à¸à¸²à¸ˆà¹‰à¸²à¸‡
+              </div>
+            )}
           </section>
         </div>
       </div>

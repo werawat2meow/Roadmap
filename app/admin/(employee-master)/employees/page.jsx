@@ -1551,7 +1551,20 @@ function buildEmployeePayload(values,{
     bank_account_name:
       isCreate
         ? cleanNullableText(
-            values.bank_account_name
+            [
+              values.first_name_th,
+              values.middle_name_th,
+              values.last_name_th,
+            ]
+              .filter(Boolean)
+              .join(" ") ||
+              [
+                values.first_name_en,
+                values.middle_name_en,
+                values.last_name_en,
+              ]
+                .filter(Boolean)
+                .join(" ")
           )
         : undefined,
 
@@ -2403,7 +2416,13 @@ export default function EmployeesPage() {
       return;
     }
 
-    if (isListPage) fetchMasterData();
+    if (!isListPage) return;
+
+    const timer = setTimeout(() => {
+      void fetchMasterData();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,
@@ -2421,7 +2440,11 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchEmployees();
+    const timer = setTimeout(() => {
+      void fetchEmployees();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,
@@ -2440,7 +2463,11 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchStructureEmployees();
+    const timer = setTimeout(() => {
+      void fetchStructureEmployees();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,

@@ -1106,6 +1106,7 @@ export default function EmployeePayrollStep({
               <Form.Item
                 label="ชื่อบัญชี"
                 name="bank_account_name"
+                hidden
                 dependencies={[
                   "payment_method_id",
                   "bank_id",
@@ -1171,6 +1172,7 @@ export default function EmployeePayrollStep({
               <Form.Item
                 label="สาขาธนาคาร"
                 name="bank_branch_name"
+                hidden
               >
                 <Input
                   disabled={disabled}

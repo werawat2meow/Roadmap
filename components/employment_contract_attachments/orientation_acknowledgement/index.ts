@@ -28,7 +28,7 @@ export async function renderOrientationAcknowledgement(
   const venue = value(input.orientationLocation);
   if (venue) {
     const size = Math.min(8, 390 / font.widthOfTextAtSize(venue, 1));
-    drawAttachmentText(page, font, venue, left, 626, size, 392, "center");
+    drawAttachmentText(page, font, venue, left, 626, size, 392, "left");
   }
 
   // Print names only. The signature and acknowledgement lines stay empty.

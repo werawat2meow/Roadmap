@@ -9,6 +9,7 @@ import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/emp
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
 import { drawCompanyLogo, formatDocumentDate, splitDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
 import type { ContractSigner, EmploymentContractData } from "./types";
+import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
 
 type TemplateData = EmploymentContractData & {
   company: EmploymentContractData["company"] & { taxId?: string | null; phone?: string | null };
@@ -20,6 +21,13 @@ const TEMPLATE_PATH = path.join(process.cwd(), "app", "doc_template", "Emp_Contr
 const FONT_PATH = path.join(process.cwd(), "public", "fonts", "BaiJamjuree-Regular.ttf");
 
 function text(value: unknown): string { return String(value ?? "").trim(); }
+
+function formatTotalCompensation(value: unknown): string {
+  const amount = formatPdfMoney(value);
+  if (!amount) return "";
+  const english = numberToEnglishBahtText(value).replace(/ only$/i, "");
+  return `${amount} บาท / ${numberToThaiBahtText(value)} / ${english.charAt(0).toUpperCase()}${english.slice(1)}`;
+}
 
 function drawPlainText(
   page: PDFPage,
@@ -140,7 +148,7 @@ async function drawTemplateFields(
 
   drawCellText({ page: first, font, value: formatPdfMoney(data.employee.salary), cell: PAGE_ONE_CELLS.salary, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
   drawCellText({ page: first, font, value: formatPdfMoney(data.employee.positionAllowance), cell: PAGE_ONE_CELLS.positionAllowance, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
-  drawCellText({ page: first, font, value: formatPdfMoney(data.employee.totalSalary), cell: PAGE_ONE_CELLS.total, fontSize: 7.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING });
+  drawCellText({ page: first, font, value: formatTotalCompensation(data.employee.totalSalary), cell: PAGE_ONE_CELLS.total, fontSize: 6.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING, maxLines: 1 });
 
   await drawCompanyLogo(pdf, first, data.company.logo, 48, 755, 75, 60);
 

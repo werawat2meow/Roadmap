@@ -8,16 +8,16 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
     templateFile: "Emp_benefit_2-6_Template.pdf",
     available: true,
     renderer: "welfare_notice",
-    limitation: "เลือกหน้า P2-P6 หรือ P7-P10 ตามระดับพนักงาน",
+    limitation: "เลือกไฟล์ P2-P6 หรือ P7-P10 ตามระดับพนักงาน",
   },
   {
     key: "internal_management_authority",
-    labelTh: "หนังสือแจ้งอำนาจการบริหารภายในบริษัทฯ",
+    labelTh: "แบบฟอร์มแจ้งอำนาจในการบริหารงานภายใน",
     labelEn: "Notice of Internal Management Authority",
-    templateFile: null,
+    templateFile: "Internal_Delegation_Of_Authority_Template.pdf",
     available: false,
     renderer: "internal_management_authority",
-    limitation: "ยังไม่มี PDF template",
+    limitation: "ออกผ่านหน้าแบบฟอร์มพนักงาน P7–P10",
   },
   {
     key: "business_agreement_letter",
@@ -100,6 +100,22 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
     templateFile: null,
     available: false,
     renderer: "restaurant_staff_trip",
+  },
+  {
+    key: "income_certificate",
+    labelTh: "หนังสือรับรองรายได้",
+    labelEn: "Income Certificate",
+    templateFile: "Income_Certificate_Template.pdf",
+    available: true,
+    renderer: "income_certificate",
+  },
+  {
+    key: "resignation_form",
+    labelTh: "แบบฟอร์มใบลาออก",
+    labelEn: "Resignation Form",
+    templateFile: "Resignation_Form.pdf",
+    available: true,
+    renderer: "resignation_form",
   },
 ];
 

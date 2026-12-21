@@ -9,7 +9,11 @@ import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/emp
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
 import { drawCompanyLogo, formatDocumentDate, splitDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
 import type { ContractSigner, EmploymentContractData } from "./types";
-import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
+import {
+  numberToEnglishBahtText,
+  numberToThaiBahtText,
+  type ContractNumericValue,
+} from "./formatContractData";
 
 type TemplateData = EmploymentContractData & {
   company: EmploymentContractData["company"] & { taxId?: string | null; phone?: string | null };
@@ -22,7 +26,7 @@ const FONT_PATH = path.join(process.cwd(), "public", "fonts", "BaiJamjuree-Regul
 
 function text(value: unknown): string { return String(value ?? "").trim(); }
 
-function formatTotalCompensation(value: unknown): string {
+function formatTotalCompensation(value: ContractNumericValue): string {
   const amount = formatPdfMoney(value);
   if (!amount) return "";
   const english = numberToEnglishBahtText(value).replace(/ only$/i, "");

@@ -10,6 +10,8 @@ export const EMPLOYMENT_ATTACHMENT_KEYS = [
   "foreign_work_permit",
   "driving_accident",
   "restaurant_staff_trip",
+  "income_certificate",
+  "resignation_form",
 ] as const;
 
 export type EmploymentAttachmentKey =
@@ -29,10 +31,13 @@ export type EmploymentAttachmentInput = {
   nationality?: string | null;
   idOrPassport?: string | null;
   employeePhone?: string | null;
+  nicknameEn?: string | null;
+  employeeAddressEn?: string | null;
   employeeAddressTh?: string | null;
   companyNameTh?: string | null;
   companyNameEn?: string | null;
   companyLogo?: string | null;
+  companyHeader?: import("./companyHeader").CompanyHeader;
   companyAddressTh?: string | null;
   companyAddressEn?: string | null;
   companyTaxId?: string | null;
@@ -47,9 +52,17 @@ export type EmploymentAttachmentInput = {
   contractDate?: string | null;
   salary?: number | string | null;
   positionAllowance?: number | string | null;
+  livingAllowance?: number | string | null;
+  specialAllowance?: number | string | null;
+  fuelAllowance?: number | string | null;
   totalSalary?: number | string | null;
   signerName?: string | null;
   signerPosition?: string | null;
+  issueDate?: string | null;
+  briefedByName?: string | null;
+  briefedByPosition?: string | null;
+  witnessOneName?: string | null;
+  witnessTwoName?: string | null;
 };
 
 export type EmploymentAttachmentDefinition = {

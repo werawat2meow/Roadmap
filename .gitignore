@@ -62,3 +62,6 @@ app/recruitment/lib/activity/README.md
 ORIENTATION_REQUIREMENTS.txt
 ORIENTATION_SCHEMA_VERIFIED.json
 /tmp
+/app/doc_template/old
+/app/doc_template/New
+/app/doc_template/export

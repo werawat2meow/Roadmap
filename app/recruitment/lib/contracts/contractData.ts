@@ -54,18 +54,11 @@ type ContractApplicationRow = {
   nationality: string | null;
 };
 
-type CompanyRow = {
+type CompanyRow = import("@/components/employment_contract_attachments/companyHeader").CompanyHeader & {
   id: string;
-  company_name_th: string;
-  company_name_en: string | null;
-  address: string | null;
   province_code: string | number | null;
   district_code: string | number | null;
   subdistrict_code: string | number | null;
-  postcode: string | null;
-  logo_path: string | null;
-  tax_id: string | null;
-  phone: string | null;
 };
 
 type EmployeeRow = {
@@ -337,7 +330,7 @@ export async function getEmploymentContractData(
       supabaseAdmin
         .from("companies")
         .select(
-          "id, company_name_th, company_name_en, address, province_code, district_code, subdistrict_code, postcode, logo_path, tax_id, phone"
+          "id, company_code, company_name_th, company_name_en, address, province, district, subdistrict, province_code, district_code, subdistrict_code, postcode, logo_path, tax_id, phone, email"
         )
         .eq("id", application.company_id)
         .maybeSingle(),
@@ -475,6 +468,20 @@ export async function getEmploymentContractData(
       id: company.id,
       branchId: application.branch_id,
       logo: selectCompanyContractLogo(company),
+      header: {
+        company_code: company.company_code,
+        company_name_en: company.company_name_en,
+        company_name_th: company.company_name_th,
+        logo_path: selectCompanyContractLogo(company),
+        address: company.address,
+        subdistrict: company.subdistrict || companyGeothaiAddress.subdistrict?.nameTH || null,
+        district: company.district || companyGeothaiAddress.district?.nameTH || null,
+        province: company.province || companyGeothaiAddress.province?.nameTH || null,
+        postcode: company.postcode,
+        tax_id: company.tax_id,
+        phone: company.phone,
+        email: company.email,
+      },
       nameTH: company.company_name_th,
       nameEN: company.company_name_en,
       addressTH: joinNonEmpty([

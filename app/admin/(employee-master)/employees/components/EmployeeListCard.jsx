@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import DeleteConfirm from "@/app/admin/(employee-master)/components/master/DeleteConfirm";
+import EmployeeFormModal from "./EmployeeFormModal";
 
 const PAGE_SIZE = 10;
 
@@ -40,14 +41,14 @@ const employeeForms = [
     tone: "from-sky-500 to-blue-600",
   },
   {
-    key: "salary-certificate",
+    key: "internal_management_authority",
     title: "แบบฟอร์มแจ้งอำนาจการบริหารงาน",
     description: "ออกแบบฟอร์มแจ้งอำนาจการบริหารงาน",
     icon: HandCoins,
     tone: "from-violet-500 to-indigo-600",
   },
   {
-    key: "warning-letter",
+    key: "orientation_acknowledgement",
     title: "แบบฟอร์มรับทราบการปฐมนิเทศน์",
     description: "ออกแบบฟอร์มรับทราบการปฐมนิเทศน์",
     icon: ShieldCheck,
@@ -82,7 +83,7 @@ const employeeForms = [
     tone: "from-amber-500 to-orange-600",
   },
   {
-    key: "probation-evaluation",
+    key: "business_agreement_letter",
     title: "หนังสือแนบท้ายสัญญาข้อตกลงในการปกป้องธุรกิจ",
     description: "ออกหนังสือแนบท้ายสัญญาข้อตกลงในการปกป้องธุรกิจ",
     icon: ClipboardCheck,
@@ -96,14 +97,14 @@ const employeeForms = [
     tone: "from-cyan-500 to-blue-600",
   },
   {
-    key: "employee-information",
+    key: "driving_accident",
     title: "หนังสือแนบท้ายอุบัติเหตุในการขับรถ",
     description: "ออกหนังสือแนบท้ายอุบัติเหตุในการขับรถ",
     icon: IdCard,
     tone: "from-fuchsia-500 to-pink-600",
   },
   {
-    key: "leave-request",
+    key: "restaurant_staff_trip",
     title: "หนังสือแบบฟอร์ม ทริปพนักงาน",
     description: "ออกหนังสือแบบฟอร์ม ทริปพนักงาน",
     icon: NotebookPen,
@@ -149,18 +150,23 @@ export default function EmployeeListCard({
   onDelete,
 }) {
   const [formEmployee, setFormEmployee] = useState(null);
+  const [selectedFormKey, setSelectedFormKey] = useState(null);
   const [clearanceOpen, setClearanceOpen] = useState(false);
   const [contract365Open, setContract365Open] = useState(false);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function openEmployeeForm(form) {
-    if (form.comingSoon) return;
+    if (form.key === "employment-clearance" && formEmployee?.id) {
+      setClearanceOpen(true);
+      return;
+    }
     if (form.key === "employment-contract-365" && formEmployee?.id) {
       setContract365Open(true);
       return;
     }
-    if (form.key === "employment-clearance" && formEmployee?.id) {
-      setClearanceOpen(true);
+    if (form.comingSoon) return;
+    if (["income_certificate", "internal_management_authority", "orientation_acknowledgement", "business_agreement_letter", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
+      setSelectedFormKey(form.key);
       return;
     }
     const attachmentKeys = {
@@ -420,9 +426,9 @@ export default function EmployeeListCard({
                   <button
                     key={form.key}
                     type="button"
-                    disabled={form.comingSoon}
+                    disabled={form.key === "internal_management_authority" && !/^P?(7|8|9|10)$/i.test(String(formEmployee.position_levels?.level_code || ""))}
                     onClick={() => openEmployeeForm(form)}
-                    className={`group relative flex min-h-20 items-center gap-3 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-4 py-3 text-left text-white shadow-[0_6px_0_rgba(15,23,42,0.16),0_12px_18px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 ${form.comingSoon ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:-translate-y-1 active:translate-y-1"}`}
+                    className={`group relative flex min-h-24 cursor-pointer items-center gap-4 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-5 py-4 text-left text-white shadow-[0_8px_0_rgba(15,23,42,0.16),0_16px_24px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 hover:-translate-y-1 active:translate-y-1 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 disabled:cursor-not-allowed disabled:opacity-50`}
                   >
                     <span className="pointer-events-none absolute inset-1 rounded-full border border-white/20" />
                     <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-inner shadow-white/20">
@@ -445,6 +451,9 @@ export default function EmployeeListCard({
             </div>
           </div>
         </div>
+      )}
+      {selectedFormKey && formEmployee && (
+        <EmployeeFormModal employee={formEmployee} formKey={selectedFormKey} onBack={() => setSelectedFormKey(null)} onClose={() => { setSelectedFormKey(null); setFormEmployee(null); }} />
       )}
     </section>
   );

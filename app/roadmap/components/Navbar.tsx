@@ -29,6 +29,7 @@ const menuItems = [
   { name: "Present", href: "/roadmap/present", icon: FileSearch },
   { name: "Reports", href: "/roadmap/reports", icon: BarChart3 },
   { name: "Employment Contract", href: "/roadmap/employment-contract", icon: FileText },
+  { name: "Employment Attachments", href: "/roadmap/employment-attachments", icon: FileText, permission: "Employment Contract" },
   { name: "Evaluation History", href: "/roadmap/evaluation-history", icon: History },
   { name: "Send Account", href: "/roadmap/payroll", icon: Banknote },
   { name: "Settings", href: "/roadmap/settings", icon: Settings },

@@ -10,6 +10,7 @@ import { filenamePart } from "./contractFilename";
 import type { AttachmentOptions } from "./attachmentOptions";
 import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
 import { renderEmployment119TemplatePdf } from "./employment119TemplatePdf";
+import { getWelfareEmployeeFields } from "@/components/employment_contract_attachments/welfare_notice/employeeFields";
 import {
   getEmploymentAttachmentDefinition,
   mergeEmploymentContractPdfs,
@@ -57,6 +58,12 @@ export async function exportContractPdf(
     const signer = signers.find(item => item.id === signerId);
     if (!signer) return { error: contractErrorResponse("INVALID_SIGNER", "ผู้ลงนามไม่มีสิทธิ์ลงนามในสัญญานี้", 403) };
     const data = await buildEmploymentContractData(id, signer, requestUrl);
+    const welfare = attachmentKeys.includes("welfare_notice")
+      ? await getWelfareEmployeeFields(data.employee.id)
+      : null;
+    if (welfare && !welfare.ok) {
+      return { error: contractErrorResponse("CONTRACT_DATA_INCOMPLETE", welfare.message, 409) };
+    }
     // Validate all contract data before allocating a number. Every subsequent call,
     // including 17 -> 15 approval, reuses the stored number through the same RPC.
     const latestAuthorization = await authorizeContractAccess(id);
@@ -84,6 +91,7 @@ export async function exportContractPdf(
       companyNameTh: data.company.nameTH,
       companyNameEn: data.company.nameEN,
       companyLogo: data.company.logo,
+      companyHeader: data.company.header,
       companyAddressTh: data.company.addressTH,
       companyAddressEn: data.company.addressEN,
       companyTaxId: data.company.taxId,
@@ -105,9 +113,12 @@ export async function exportContractPdf(
     for (const key of attachmentKeys) {
       const definition = getEmploymentAttachmentDefinition(key);
       if (!definition?.available) throw new Error(`เอกสารแนบ ${key} ยังไม่มี template`);
-      const input = key === "orientation_acknowledgement"
-        ? { ...attachmentInput, ...await orientationFields(id, options) }
-        : attachmentInput;
+      let input = attachmentInput;
+      if (key === "welfare_notice" && welfare?.ok) {
+        input = { ...attachmentInput, ...welfare.fields };
+      } else if (key === "orientation_acknowledgement") {
+        input = { ...attachmentInput, ...await orientationFields(id, options) };
+      }
       attachments.push(await renderEmploymentAttachment(key, input));
     }
     const buffer = attachments.length

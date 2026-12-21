@@ -30,6 +30,7 @@ export interface EmploymentContractBaseData {
     probationDays: number | null;
   };
   company: {
+    header?: import("@/components/employment_contract_attachments/companyHeader").CompanyHeader;
     id: string;
     branchId: NullableText;
     logo: NullableText;

@@ -68,7 +68,7 @@ export async function renderInternalManagementAuthority(
   for (const [index, person] of [employee, approver].entries()) {
     const center = 202 + index * 302;
     cell(2, "( " + person.name + " )", center - 130, 685, 260, 7, "center");
-    cell(2, "ตำแหน่ง " + person.position, center - 130, 696, 260, 7, "center");
+    if (person.position) cell(2, "ตำแหน่ง " + person.position, center - 130, 696, 260, 7, "center");
     const dateCenters = [168.9, 182.6, 197.4];
     splitDocumentDate(form.issueDate).forEach((part, i) => {
       const width = i === 2 ? 12 : 9;

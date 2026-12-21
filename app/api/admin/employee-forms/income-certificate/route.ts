@@ -3,17 +3,17 @@ import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { renderIncomeCertificate } from "@/components/employment_contract_attachments/income_certificate";
 import { getEmployeeWithCompensation, compensationInput } from "../shared";
-import type { IncomeCertificateFormData } from "@/components/employment_contract_attachments/income_certificate/types";
+import type { IncomeCertificateEmployeeData, IncomeCertificateFormData } from "@/components/employment_contract_attachments/income_certificate/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function auth() {
   const guard = await requireScopedAccess("ems.employees", "view", { scopeType: "employee", lineageScope: true });
-  return guard.ok ? guard : null;
+  return guard.ok && "applyEmployeeScope" in guard && "canAccessEmployee" in guard ? guard : null;
 }
 
-function mapEmployee(employee: any, compensation: any, company: any) {
+function mapEmployee(employee: any, compensation: any, company: any): IncomeCertificateEmployeeData {
   return {
     company,
     employeeCode: employee.employee_code || "",
@@ -24,6 +24,11 @@ function mapEmployee(employee: any, compensation: any, company: any) {
     department: employee.departments?.department_name || "",
     employmentStatus: employee.employee_statuses?.status_name || employee.status || "",
     startDate: employee.start_work_date || employee.hire_date || "",
+    salary: 0,
+    positionAllowance: 0,
+    livingAllowance: 0,
+    specialAllowance: 0,
+    fuelAllowance: 0,
     ...compensationInput(compensation),
     phoneAllowance: Number(compensation?.employee_compensation_components?.find((item: any) => item.salary_components?.component_code === "ALLOW_PHONE")?.amount || 0),
     ocAllowance: Number(compensation?.employee_compensation_components?.find((item: any) => item.salary_components?.component_code === "OC")?.amount || 0),

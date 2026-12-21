@@ -28,6 +28,7 @@ interface SelectContractSignerModalProps {
 
 interface SignerState {
   applicationId: string;
+  employeeId?: string | null;
   employeeName: string;
   signers: ContractSigner[];
   signerId?: string;
@@ -90,11 +91,13 @@ async function readSignerState(applicationId: string): Promise<SignerState> {
     currentSignerId?: string | null;
     currentEmployerSignatureType?: EmployerSignatureType | null;
     employeeName?: string;
+    employeeId?: string | null;
   };
   const signers = Array.isArray(body.data) ? body.data : [];
   return {
     applicationId,
     employeeName: body.employeeName || applicationId,
+    employeeId: body.employeeId,
     signers,
     signerId: body.currentSignerId || undefined,
     employerSignatureType:
@@ -111,6 +114,67 @@ function triggerDownload(blob: Blob, filename: string) {
   anchor.click();
   anchor.remove();
   window.URL.revokeObjectURL(url);
+}
+
+const todayInBangkok = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+type Person = { value: string; label: string; manual?: boolean };
+
+function PersonSelect({ label, rows, value, exclude, disabled, onChange }: {
+  label: string;
+  rows: SignerState[];
+  value?: Person;
+  exclude?: string;
+  disabled: boolean;
+  onChange: (person?: Person) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Person[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const applicationId = value?.manual ? undefined : rows[0]?.applicationId;
+  useEffect(() => {
+    if (!applicationId) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      setFailed(false);
+      try {
+        const res = await fetch(`/recruitment/api/contracts/${encodeURIComponent(applicationId)}/attachment-people?q=${encodeURIComponent(query)}`,
+          { cache: "no-store", signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const result = await res.json();
+        if (!controller.signal.aborted) setPeople(result);
+      } catch {
+        if (!controller.signal.aborted) {
+          setPeople([]);
+          setFailed(true);
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [applicationId, query]);
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex justify-between gap-2">
+        <span>{label} *</span>
+        <button type="button" disabled={disabled} className="text-indigo-700" onClick={() => {
+          setQuery("");
+          onChange(value?.manual ? undefined : { manual: true, value: "", label: "" });
+        }}>{value?.manual ? "เลือกจากรายชื่อ" : "พิมพ์ชื่อเอง"}</button>
+      </div>
+      {value?.manual ? <Input aria-label={label} required maxLength={120} disabled={disabled}
+        placeholder="กรอกชื่อ-นามสกุล" value={value.label}
+        onChange={event => onChange({ manual: true, value: "", label: event.target.value })} /> :
+      <Select<Person> className="w-full" aria-label={label} showSearch allowClear labelInValue
+        disabled={disabled} loading={loading} value={value} filterOption={false}
+        placeholder="ค้นหาชื่อหรือรหัสพนักงาน" onSearch={setQuery}
+        options={people.filter(p => p.value !== exclude && !rows.some(row => row.employeeId === p.value))}
+        onChange={person => { onChange(person); setQuery(""); }}
+        notFoundContent={loading ? "กำลังค้นหา…" : failed ? "ค้นหาไม่สำเร็จ กรุณาลองใหม่" : "ไม่พบพนักงาน"} />}
+    </div>
+  );
 }
 
 export function SelectContractSignerModal({
@@ -138,10 +202,20 @@ export function SelectContractSignerModal({
   const [bulkSignatureType, setBulkSignatureType] =
     useState<EmployerSignatureType>(DEFAULT_EMPLOYER_SIGNATURE_TYPE);
   const [attachmentKeys, setAttachmentKeys] = useState<EmploymentAttachmentKey[]>([]);
-  const [orientationDate, setOrientationDate] = useState("");
+  const [orientationDate, setOrientationDate] = useState(todayInBangkok);
   const [orientationLocation, setOrientationLocation] = useState("");
   const [businessRate, setBusinessRate] = useState("");
-  const details = parseAttachmentOptions(attachmentKeys, { orientationDate, orientationLocation, businessRate });
+  const [briefedBy, setBriefedBy] = useState<Person>();
+  const [one, setOne] = useState<Person>();
+  const [two, setTwo] = useState<Person>();
+  const driving = attachmentKeys.includes("driving_accident");
+  const tip = attachmentKeys.includes("restaurant_staff_trip");
+  const details = parseAttachmentOptions(attachmentKeys, {
+    orientationDate, orientationLocation, businessRate,
+    briefedById: briefedBy?.value, briefedByName: briefedBy?.manual ? briefedBy.label : undefined,
+    witnessOneId: one?.value, witnessOneName: one?.manual ? one.label : undefined,
+    witnessTwoId: two?.value, witnessTwoName: two?.manual ? two.label : undefined,
+  });
   const lock = useRef(false);
 
   useEffect(() => {
@@ -153,9 +227,12 @@ export function SelectContractSignerModal({
         setError(undefined);
         setReport(undefined);
         setAttachmentKeys([]);
-        setOrientationDate("");
+        setOrientationDate(todayInBangkok());
         setOrientationLocation("");
         setBusinessRate("");
+        setBriefedBy(undefined);
+        setOne(undefined);
+        setTwo(undefined);
         const next = loaded.map((row, index) => ({
           ...row,
           signerId:
@@ -398,7 +475,7 @@ export function SelectContractSignerModal({
             </div>
           ) : null}
 
-          {!saveOnly && isBatch && (attachmentKeys.includes("orientation_acknowledgement") || attachmentKeys.includes("business_agreement_letter")) && (
+          {!saveOnly && isBatch && (driving || tip || attachmentKeys.includes("orientation_acknowledgement") || attachmentKeys.includes("business_agreement_letter")) && (
             <div className="text-sm text-slate-600">ข้อมูลเอกสารแนบที่กรอกจะใช้กับพนักงานทั้ง {ids.length} คนในรอบนี้</div>
           )}
           {!saveOnly && [
@@ -414,6 +491,11 @@ export function SelectContractSignerModal({
                     checked={attachmentKeys.includes(definition.key)}
                     disabled={!definition.available || exporting}
                     onChange={(event) => {
+                      if (!event.target.checked && definition.key === "driving_accident") setBriefedBy(undefined);
+                      if (!event.target.checked && definition.key === "restaurant_staff_trip") {
+                        setOne(undefined);
+                        setTwo(undefined);
+                      }
                       setAttachmentKeys((current) => event.target.checked
                         ? [...current, definition.key]
                         : current.filter((key) => key !== definition.key));
@@ -429,6 +511,20 @@ export function SelectContractSignerModal({
                   <label htmlFor="contract-rate" className="mb-1 block">อัตราค่าตอบแทนตามข้อตกลงทางธุรกิจ (บาท/เดือน) *</label>
                   <Input id="contract-rate" required inputMode="decimal" placeholder="เช่น 2,000.00"
                     value={businessRate} disabled={exporting} onChange={e => setBusinessRate(e.target.value)} />
+                </div>
+              )}
+              {additional && driving && (
+                <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3">
+                  <PersonSelect label="หัวหน้าแผนก / ผู้ชี้แจง (เอกสารขับรถ)" rows={rows}
+                    value={briefedBy} disabled={exporting} onChange={setBriefedBy} />
+                </div>
+              )}
+              {additional && tip && (
+                <div className="mt-3 grid gap-3 rounded border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
+                  <PersonSelect label="พยานคนที่ 1 (เงินทิป)" rows={rows} value={one}
+                    exclude={two?.value} disabled={exporting} onChange={setOne} />
+                  <PersonSelect label="พยานคนที่ 2 (เงินทิป)" rows={rows} value={two}
+                    exclude={one?.value} disabled={exporting} onChange={setTwo} />
                 </div>
               )}
               {additional && attachmentKeys.includes("orientation_acknowledgement") && (

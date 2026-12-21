@@ -1,6 +1,11 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getCurrentEmployeeCompensation, mapDocumentCompensation } from "../employeeData";
 
+type WelfareEmployeeLevel = {
+  position_level_id: string | null;
+  position_levels: { level_code: string } | null;
+};
+
 export async function getWelfareEmployeeFields(employeeId: string | null) {
   if (!employeeId) return { ok: false, message: "กรุณาเชื่อมข้อมูลพนักงานก่อนออกหนังสือแจ้งสวัสดิการ" } as const;
 
@@ -9,9 +14,10 @@ export async function getWelfareEmployeeFields(employeeId: string | null) {
     .select("position_level_id,position_levels(level_code)")
     .eq("id", employeeId)
     .eq("is_deleted", false)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<WelfareEmployeeLevel, { merge: false }>();
   if (error) throw error;
-  const row = data as { position_level_id: string | null; position_levels: { level_code: string } | null } | null;
+  const row = data;
   const level = row?.position_levels?.level_code?.trim().toUpperCase();
   if (!row?.position_level_id || !level || !/^P?(?:[2-9]|10)$/.test(level)) {
     return { ok: false, message: "กรุณาตรวจสอบระดับ P2–P10 ในทะเบียนพนักงานก่อนออกหนังสือแจ้งสวัสดิการ" } as const;

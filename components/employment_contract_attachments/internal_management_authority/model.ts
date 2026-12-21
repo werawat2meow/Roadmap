@@ -1,3 +1,5 @@
+import { personChoice } from "../personChoice";
+
 export function canDelegate(level?: string | null) {
   return /^P?(7|8|9|10)$/i.test(level?.trim() ?? "");
 }
@@ -62,7 +64,8 @@ export const groups: { title: string; rows: [string, string, number, number][] }
 
 export type AuthorityForm = {
   employeeId: string;
-  approverId: string;
+  approverId?: string;
+  approverName?: string;
   issueDate: string;
   grants: Record<string, string>;
   notified: string[];
@@ -71,7 +74,7 @@ export type AuthorityForm = {
 const codes = new Set(groups.flatMap(group => group.rows.map(row => row[0])));
 export function validForm(form: AuthorityForm) {
   return typeof form?.employeeId === "string" && !!form.employeeId &&
-    typeof form.approverId === "string" && !!form.approverId &&
+    !!personChoice(form.approverId, form.approverName) &&
     typeof form.issueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(form.issueDate) &&
     Number.isFinite(Date.parse(form.issueDate)) &&
     new Date(form.issueDate).toISOString().startsWith(form.issueDate) &&

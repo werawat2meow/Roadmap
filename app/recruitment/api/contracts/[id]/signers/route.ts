@@ -84,6 +84,7 @@ export async function GET(
     return NextResponse.json(
       {
         data: signers,
+        employeeId: authorization.scope.employee_id,
         currentSignerId: application?.contract_signer_id ?? null,
         currentEmployerSignatureType: application?.employer_signature_type ?? null,
         employeeName: [application?.first_name, application?.last_name].filter(Boolean).join(" "),

@@ -8,6 +8,8 @@ import { persistContractExportChoice } from "./contractExportChoice.mjs";
 import { authorizeContractAccess, contractDataErrorResponse, contractErrorResponse } from "./contractApi";
 import { filenamePart } from "./contractFilename";
 import type { AttachmentOptions } from "./attachmentOptions";
+import { attachmentPeople } from "./attachmentPeople";
+import { samePersonName } from "@/components/employment_contract_attachments/personChoice";
 import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
 import { renderEmployment119TemplatePdf } from "./employment119TemplatePdf";
 import { getWelfareEmployeeFields } from "@/components/employment_contract_attachments/welfare_notice/employeeFields";
@@ -58,6 +60,25 @@ export async function exportContractPdf(
     const signer = signers.find(item => item.id === signerId);
     if (!signer) return { error: contractErrorResponse("INVALID_SIGNER", "ผู้ลงนามไม่มีสิทธิ์ลงนามในสัญญานี้", 403) };
     const data = await buildEmploymentContractData(id, signer, requestUrl);
+    const personIds = [options.briefedById, options.witnessOneId, options.witnessTwoId]
+      .filter((value): value is string => !!value);
+    const names = new Map<string, string>();
+    if (personIds.length) {
+      const people = await attachmentPeople(authorization.guard, { ids: [...new Set(personIds)] });
+      for (const person of people) names.set(person.id, person.name);
+      if (personIds.some(personId => !names.has(personId) || personId === data.employee.id)) {
+        return { error: contractErrorResponse("INVALID_REQUEST_BODY", "กรุณาเลือกผู้ชี้แจงและพยานที่เข้าถึงได้และไม่ใช่เจ้าของสัญญา", 422) };
+      }
+    }
+    const briefedByName = options.briefedById ? names.get(options.briefedById) : options.briefedByName;
+    const witnessOneName = options.witnessOneId ? names.get(options.witnessOneId) : options.witnessOneName;
+    const witnessTwoName = options.witnessTwoId ? names.get(options.witnessTwoId) : options.witnessTwoName;
+    const owner = [data.employee.firstNameTH, data.employee.lastNameTH].filter(Boolean).join(" ");
+    if (samePersonName(witnessOneName, witnessTwoName) ||
+        [options.briefedByName, options.witnessOneName, options.witnessTwoName].some(name =>
+          samePersonName(name, owner) || samePersonName(name, [data.employee.prefixTH, owner].filter(Boolean).join(" ")))) {
+      return { error: contractErrorResponse("INVALID_REQUEST_BODY", "พยานต้องไม่ซ้ำกัน และผู้ชี้แจงหรือพยานต้องไม่ใช่เจ้าของสัญญา", 422) };
+    }
     const welfare = attachmentKeys.includes("welfare_notice")
       ? await getWelfareEmployeeFields(data.employee.id)
       : null;
@@ -73,6 +94,9 @@ export async function exportContractPdf(
     const attachments = [];
     const attachmentInput: EmploymentAttachmentInput = {
       employeeId: data.employee.id,
+      briefedByName,
+      witnessOneName,
+      witnessTwoName,
       orientationDate: options.orientationDate,
       orientationLocation: options.orientationLocation,
       businessRate: options.businessRate,

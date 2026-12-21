@@ -8,16 +8,39 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ban
 const fullName = (person) => [person?.first_name_th, person?.middle_name_th, person?.last_name_th].filter(Boolean).join(" ") || "ไม่ระบุชื่อ";
 
 function EmployeeSearch({ label, value, onChange, exclude = [] }) {
+  const manual = value.name !== undefined;
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const excludeKey = exclude.join("|");
   useEffect(() => {
+    if (manual) return;
     const controller = new AbortController();
     fetch(`/api/admin/employee-forms/render?q=${encodeURIComponent(query)}`, { cache: "no-store", signal: controller.signal })
       .then((response) => response.json()).then((data) => { const excluded = new Set(excludeKey.split("|").filter(Boolean)); setItems(Array.isArray(data) ? data.filter((item) => !excluded.has(item.id)) : []); }).catch(() => {});
     return () => controller.abort();
-  }, [query, excludeKey]);
-  return <label className="block text-sm font-semibold text-slate-700">{label}<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหาชื่อหรือรหัสพนักงาน" className="mt-1 w-full rounded-lg border p-2" /><select value={value} onChange={(event) => onChange(event.target.value)} className="mt-1 w-full rounded-lg border p-2"><option value="">เลือกพนักงาน</option>{items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>;
+  }, [query, excludeKey, manual]);
+  return <div className="text-sm font-semibold text-slate-700">
+    <div className="flex justify-between gap-2">
+      <span>{label}</span>
+      <button type="button" className="text-indigo-700" onClick={() => {
+        onChange(manual ? {} : { name: "" });
+        setQuery("");
+      }}>{manual ? "เลือกจากรายชื่อ" : "พิมพ์ชื่อเอง"}</button>
+    </div>
+    {manual ? <input aria-label={label} required maxLength={120} value={value.name}
+      placeholder="กรอกชื่อ-นามสกุล" onChange={event => onChange({ name: event.target.value })}
+      className="mt-1 w-full rounded-lg border p-2" /> : <>
+      <input aria-label={"ค้นหา" + label} value={query} onChange={event => {
+        setQuery(event.target.value);
+        onChange({});
+      }} placeholder="ค้นหาชื่อหรือรหัสพนักงาน" className="mt-1 w-full rounded-lg border p-2" />
+      <select aria-label={label} required value={value.id || ""} onChange={event => onChange({ id: event.target.value })}
+        className="mt-1 w-full rounded-lg border p-2">
+        <option value="">เลือกพนักงาน</option>
+        {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+    </>}
+  </div>;
 }
 
 function FormShell({ title, employee, onBack, onClose, children }) {
@@ -44,15 +67,15 @@ function usePdfSubmit(kind, employeeId, onClose) {
 }
 
 function InternalAuthorityForm({ employee, onBack, onClose }) {
-  const [approverId, setApproverId] = useState("");
+  const [approver, setApprover] = useState({});
   const [issueDate, setIssueDate] = useState(today());
   const [notified, setNotified] = useState([]);
   const [grants, setGrants] = useState({});
   const { busy, message, submit } = usePdfSubmit("internal_management_authority", employee.id, onClose);
   const rows = useMemo(() => groups.flatMap((group) => group.rows.map(([code, label]) => ({ code, label }))), []);
   const toggleGrant = (code) => setGrants((current) => { const next = { ...current }; if (next[code]) delete next[code]; else next[code] = "ระบุขอบเขต / เงื่อนไข"; return next; });
-  const send = () => submit({ approverId, issueDate, grants, notified });
-  return <FormShell title="แบบฟอร์มแจ้งอำนาจการบริหารงาน" employee={employee} onBack={onBack} onClose={onClose}><div className="grid gap-4 md:grid-cols-2"><EmployeeSearch label="ผู้อนุมัติ" value={approverId} onChange={setApproverId} exclude={[employee.id]} /><label className="text-sm font-semibold">วันที่ออกประกาศ<input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label></div><section className="mt-5"><h3 className="mb-2 font-bold">สิทธิ์ทั้ง 8 หมวด</h3><div className="grid gap-2 md:grid-cols-2">{rows.map((row) => <label key={row.code} className="rounded-lg border p-3 text-sm"><span className="flex gap-2"><input type="checkbox" checked={Boolean(grants[row.code])} onChange={() => toggleGrant(row.code)} />{row.code} {row.label}</span>{grants[row.code] !== undefined && <input value={grants[row.code]} onChange={(event) => setGrants((current) => ({ ...current, [row.code]: event.target.value }))} className="mt-2 w-full rounded border p-1" />}</label>)}</div></section><section className="mt-5"><h3 className="mb-2 font-bold">หน่วยงานที่รับทราบ</h3><div className="flex flex-wrap gap-3">{departments.map((item) => <label key={item} className="text-sm"><input type="checkbox" checked={notified.includes(item)} onChange={() => setNotified((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])} /> {item}</label>)}</div></section>{message && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{message}</p>}<button type="button" disabled={busy || !approverId || !Object.keys(grants).length} onClick={send} className="mt-5 rounded-lg bg-indigo-600 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "กำลังสร้าง PDF..." : "สร้าง PDF"}</button></FormShell>;
+  const send = () => submit({ approverId: approver.id, approverName: approver.name, issueDate, grants, notified });
+  return <FormShell title="แบบฟอร์มแจ้งอำนาจการบริหารงาน" employee={employee} onBack={onBack} onClose={onClose}><div className="grid gap-4 md:grid-cols-2"><EmployeeSearch label="ผู้อนุมัติ" value={approver} onChange={setApprover} exclude={[employee.id]} /><label className="text-sm font-semibold">วันที่ออกประกาศ<input type="date" value={issueDate} onChange={(event) => setIssueDate(event.target.value)} className="mt-1 w-full rounded-lg border p-2" /></label></div><section className="mt-5"><h3 className="mb-2 font-bold">สิทธิ์ทั้ง 8 หมวด</h3><div className="grid gap-2 md:grid-cols-2">{rows.map((row) => <label key={row.code} className="rounded-lg border p-3 text-sm"><span className="flex gap-2"><input type="checkbox" checked={Boolean(grants[row.code])} onChange={() => toggleGrant(row.code)} />{row.code} {row.label}</span>{grants[row.code] !== undefined && <input value={grants[row.code]} onChange={(event) => setGrants((current) => ({ ...current, [row.code]: event.target.value }))} className="mt-2 w-full rounded border p-1" />}</label>)}</div></section><section className="mt-5"><h3 className="mb-2 font-bold">หน่วยงานที่รับทราบ</h3><div className="flex flex-wrap gap-3">{departments.map((item) => <label key={item} className="text-sm"><input type="checkbox" checked={notified.includes(item)} onChange={() => setNotified((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])} /> {item}</label>)}</div></section>{message && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-700">{message}</p>}<button type="button" disabled={busy || !(approver.id || approver.name?.trim()) || !Object.keys(grants).length} onClick={send} className="mt-5 rounded-lg bg-indigo-600 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "กำลังสร้าง PDF..." : "สร้าง PDF"}</button></FormShell>;
 }
 
 function SimpleAttachmentForm({ kind, title, employee, onBack, onClose, children, submitLabel = "สร้าง PDF", onSubmit }) {
@@ -71,13 +94,13 @@ export default function EmployeeFormModal({ employee, formKey, onBack, onClose }
 }
 
 function OrientationForm({ employee, onBack, onClose }) {
-  const [date, setDate] = useState(""); const [location, setLocation] = useState("");
+  const [date, setDate] = useState(today); const [location, setLocation] = useState("");
   return <SimpleAttachmentForm kind="orientation_acknowledgement" title="แบบฟอร์มรับทราบการปฐมนิเทศ" employee={employee} onBack={onBack} onClose={onClose} onSubmit={(submit) => submit({ orientationDate: date, orientationLocation: location, issueDate: date })}><label className="block text-sm font-semibold">วันที่ปฐมนิเทศ<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required className="mt-1 w-full rounded-lg border p-2" /></label><label className="block text-sm font-semibold">สถานที่ปฐมนิเทศ<input value={location} onChange={(event) => setLocation(event.target.value)} required className="mt-1 w-full rounded-lg border p-2" /></label></SimpleAttachmentForm>;
 }
 
 function DrivingForm({ employee, onBack, onClose }) {
-  const [briefedById, setBriefedById] = useState("");
-  return <SimpleAttachmentForm kind="driving_accident" title="หนังสือแนบท้ายอุบัติเหตุในการขับรถ" employee={employee} onBack={onBack} onClose={onClose} onSubmit={(submit) => submit({ issueDate: today(), briefedById })}><EmployeeSearch label="หัวหน้าแผนก / ผู้ชี้แจง" value={briefedById} onChange={setBriefedById} exclude={[employee.id]} /><input type="hidden" value={briefedById} required /></SimpleAttachmentForm>;
+  const [briefedBy, setBriefedBy] = useState({});
+  return <SimpleAttachmentForm kind="driving_accident" title="หนังสือแนบท้ายอุบัติเหตุในการขับรถ" employee={employee} onBack={onBack} onClose={onClose} onSubmit={(submit) => submit({ issueDate: today(), briefedById: briefedBy.id, briefedByName: briefedBy.name })}><EmployeeSearch label="หัวหน้าแผนก / ผู้ชี้แจง" value={briefedBy} onChange={setBriefedBy} exclude={[employee.id]} /></SimpleAttachmentForm>;
 }
 
 function BusinessForm({ employee, onBack, onClose }) {
@@ -89,6 +112,6 @@ function BusinessForm({ employee, onBack, onClose }) {
 }
 
 function TipForm({ employee, onBack, onClose }) {
-  const [one, setOne] = useState(""); const [two, setTwo] = useState("");
-  return <SimpleAttachmentForm kind="tip_consent" title="หนังสือแบบฟอร์ม ทริปพนักงาน" employee={employee} onBack={onBack} onClose={onClose} onSubmit={(submit) => { if (one && two) submit({ issueDate: today(), witnessOneId: one, witnessTwoId: two }); }}><EmployeeSearch label="พยานคนที่ 1" value={one} onChange={setOne} exclude={[employee.id, two]} /><EmployeeSearch label="พยานคนที่ 2" value={two} onChange={setTwo} exclude={[employee.id, one]} /></SimpleAttachmentForm>;
+  const [one, setOne] = useState({}); const [two, setTwo] = useState({});
+  return <SimpleAttachmentForm kind="tip_consent" title="หนังสือแบบฟอร์ม ทริปพนักงาน" employee={employee} onBack={onBack} onClose={onClose} onSubmit={(submit) => { submit({ issueDate: today(), witnessOneId: one.id, witnessTwoId: two.id, witnessOneName: one.name, witnessTwoName: two.name }); }}><EmployeeSearch label="พยานคนที่ 1" value={one} onChange={setOne} exclude={[employee.id, two.id]} /><EmployeeSearch label="พยานคนที่ 2" value={two} onChange={setTwo} exclude={[employee.id, one.id]} /></SimpleAttachmentForm>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import EmploymentClearanceDialog from "@/components/employment_clearance/EmploymentClearanceDialog";
+import EmploymentContract365Dialog from "@/components/employment_contract_365/EmploymentContract365Dialog";
 
 import {
   BadgeCheck,
@@ -25,87 +27,102 @@ const PAGE_SIZE = 10;
 const employeeForms = [
   {
     key: "employment-contract",
-    title: "แบบฟอร์มรับรองเงินเดือน",
-    description: "ออกแบบและจัดทำสัญญาจ้าง",
+    title: "แบบฟอร์มรับรองรายได้",
+    description: "ออกแบบฟอร์มรับรองรายได้",
     icon: FileText,
     tone: "from-emerald-500 to-teal-600",
   },
   {
     key: "employment-certificate",
     title: "แบบฟอร์มแจ้งสวัสดิการ",
-    description: "ออกหนังสือรับรองข้อมูลพนักงาน",
+    description: "ออกแบบฟอร์มแจ้งสวัสดิการ",
     icon: FileBadge,
     tone: "from-sky-500 to-blue-600",
   },
   {
     key: "salary-certificate",
     title: "แบบฟอร์มแจ้งอำนาจการบริหารงาน",
-    description: "สร้างเอกสารรับรองเงินเดือน",
+    description: "ออกแบบฟอร์มแจ้งอำนาจการบริหารงาน",
     icon: HandCoins,
     tone: "from-violet-500 to-indigo-600",
   },
   {
     key: "warning-letter",
     title: "แบบฟอร์มรับทราบการปฐมนิเทศน์",
-    description: "จัดทำเอกสารแจ้งเตือนพนักงาน",
+    description: "ออกแบบฟอร์มรับทราบการปฐมนิเทศน์",
     icon: ShieldCheck,
     tone: "from-rose-500 to-red-600",
   },
   {
     key: "employment-clearance",
-    title: "แบบฟอร์มผ่านงาน",
-    description: "จัดทำเอกสารรับรองการผ่านงาน",
+    title: "แบบฟอร์มรับรองการทำงาน",
+    description: "ออกแบบฟอร์มรับรองการทำงาน",
     icon: FileBadge,
     tone: "from-blue-500 to-indigo-600",
   },
       {
     key: "asset-return",
     title: "แบบฟอร์มการรับ - คืนทรัพย์สิน",
-    description: "จัดทำเอกสารส่งมอบงานก่อนพ้นสภาพ",
+    description: "ออกแบบฟอร์มการรับ - คืนทรัพย์สิน",
     icon: ClipboardCheck,
     tone: "from-slate-500 to-slate-700",
   },
   {
     key: "resignation",
     title: "แบบฟอร์มแจ้งลาออก",
-    description: "จัดทำเอกสารแจ้งลาออก",
+    description: "ออกแบบฟอร์มแจ้งลาออก",
     icon: FilePenLine,
     tone: "from-orange-500 to-red-600",
   },
   {
     key: "resignation-interview",
     title: "แบบฟอร์มสัมภาษณ์การลาออก",
-    description: "จัดทำแบบฟอร์มสัมภาษณ์พนักงานก่อนลาออก",
+    description: "ออกแบบฟอร์มสัมภาษณ์การลาออก",
     icon: UserRound,
     tone: "from-amber-500 to-orange-600",
   },
   {
     key: "probation-evaluation",
     title: "หนังสือแนบท้ายสัญญาข้อตกลงในการปกป้องธุรกิจ",
-    description: "เปิดแบบฟอร์มประเมินทดลองงาน",
+    description: "ออกหนังสือแนบท้ายสัญญาข้อตกลงในการปกป้องธุรกิจ",
     icon: ClipboardCheck,
     tone: "from-orange-500 to-amber-600",
   },
   {
     key: "salary-adjustment",
     title: "หนังสือแนบท้ายใบอนุญาติทำงานต่างชาติ",
-    description: "จัดทำเอกสารปรับค่าตอบแทน",
+    description: "ออกหนังสือแนบท้ายใบอนุญาติทำงานต่างชาติ",
     icon: BadgeCheck,
     tone: "from-cyan-500 to-blue-600",
   },
   {
     key: "employee-information",
     title: "หนังสือแนบท้ายอุบัติเหตุในการขับรถ",
-    description: "รวบรวมข้อมูลประจำตัวพนักงาน",
+    description: "ออกหนังสือแนบท้ายอุบัติเหตุในการขับรถ",
     icon: IdCard,
     tone: "from-fuchsia-500 to-pink-600",
   },
   {
     key: "leave-request",
     title: "หนังสือแบบฟอร์ม ทริปพนักงาน",
-    description: "จัดทำแบบฟอร์มคำขอลา",
+    description: "ออกหนังสือแบบฟอร์ม ทริปพนักงาน",
     icon: NotebookPen,
     tone: "from-lime-500 to-green-600",
+  },
+  {
+    key: "employment-contract-119",
+    title: "สัญญาจ้าง 119 วัน",
+    description: "จัดทำสัญญาจ้างระยะเวลา 119 วัน",
+    icon: FileText,
+    tone: "from-indigo-500 to-violet-600",
+    comingSoon: true,
+  },
+  {
+    key: "employment-contract-365",
+    title: "สัญญาจ้าง 365 วัน",
+    description: "จัดทำสัญญาจ้างระยะเวลา 365 วัน",
+    icon: FileText,
+    tone: "from-teal-500 to-cyan-600",
   },
 ];
 
@@ -132,9 +149,20 @@ export default function EmployeeListCard({
   onDelete,
 }) {
   const [formEmployee, setFormEmployee] = useState(null);
+  const [clearanceOpen, setClearanceOpen] = useState(false);
+  const [contract365Open, setContract365Open] = useState(false);
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function openEmployeeForm(form) {
+    if (form.comingSoon) return;
+    if (form.key === "employment-contract-365" && formEmployee?.id) {
+      setContract365Open(true);
+      return;
+    }
+    if (form.key === "employment-clearance" && formEmployee?.id) {
+      setClearanceOpen(true);
+      return;
+    }
     const attachmentKeys = {
       "employment-certificate": "welfare_notice",
       "warning-letter": "orientation_acknowledgement",
@@ -334,7 +362,21 @@ export default function EmployeeListCard({
           </button>
         </div>
       </div>
-      {formEmployee && (
+      {clearanceOpen && formEmployee && (
+        <EmploymentClearanceDialog
+          employeeId={formEmployee.id}
+          name={nameForFormEmployee(formEmployee)}
+          onClose={() => setClearanceOpen(false)}
+        />
+      )}
+      {contract365Open && formEmployee && (
+        <EmploymentContract365Dialog
+          employeeId={formEmployee.id}
+          name={nameForFormEmployee(formEmployee)}
+          onClose={() => setContract365Open(false)}
+        />
+      )}
+      {formEmployee && !clearanceOpen && !contract365Open && (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-md"
           role="dialog"
@@ -345,7 +387,7 @@ export default function EmployeeListCard({
             <div className="absolute left-1/3 top-1/4 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
             <div className="absolute bottom-1/4 right-1/3 h-64 w-64 rounded-full bg-sky-400/15 blur-3xl" />
           </div>
-          <div className="relative my-4 w-full max-w-5xl overflow-hidden rounded-[2rem] border border-white/70 bg-gradient-to-br from-white via-white to-emerald-50/70 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
+          <div className="relative my-4 w-full max-w-6xl overflow-hidden rounded-[2rem] border border-white/70 bg-gradient-to-br from-white via-white to-emerald-50/70 shadow-[0_30px_80px_rgba(15,23,42,0.35)]">
             <div className="flex items-start justify-between border-b border-emerald-100/80 bg-gradient-to-r from-white/95 via-white/90 to-emerald-50/80 p-6">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">
@@ -371,30 +413,31 @@ export default function EmployeeListCard({
                 <X size={20} />
               </button>
             </div>
-            <div className="grid gap-4 p-6 sm:grid-cols-2">
+            <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
               {employeeForms.map((form) => {
                 const Icon = form.icon;
                 return (
                   <button
                     key={form.key}
                     type="button"
+                    disabled={form.comingSoon}
                     onClick={() => openEmployeeForm(form)}
-                    className={`group relative flex min-h-24 cursor-pointer items-center gap-4 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-5 py-4 text-left text-white shadow-[0_8px_0_rgba(15,23,42,0.16),0_16px_24px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 hover:-translate-y-1 active:translate-y-1 focus:outline-none focus:ring-4 focus:ring-emerald-300/60`}
+                    className={`group relative flex min-h-20 items-center gap-3 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-4 py-3 text-left text-white shadow-[0_6px_0_rgba(15,23,42,0.16),0_12px_18px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 ${form.comingSoon ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:-translate-y-1 active:translate-y-1"}`}
                   >
                     <span className="pointer-events-none absolute inset-1 rounded-full border border-white/20" />
-                    <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-inner shadow-white/20">
-                      <Icon size={22} />
+                    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-inner shadow-white/20">
+                      <Icon size={19} />
                     </span>
                     <span className="relative min-w-0 flex-1">
-                      <span className="block truncate text-base font-bold">
+                      <span className="block truncate text-sm font-bold">
                         {form.title}
                       </span>
-                      <span className="mt-1 block truncate text-xs text-white/80">
+                      <span className="mt-0.5 block truncate text-[11px] text-white/80">
                         {form.description}
                       </span>
                     </span>
                     <span className="relative shrink-0 rounded-full border border-white/25 bg-white/15 px-3 py-2 text-xs font-bold shadow-inner shadow-white/10 transition group-hover:bg-white/25">
-                      กดที่นี่ ›
+                      {form.comingSoon ? "เร็ว ๆ นี้" : "กดที่นี่ ›"}
                     </span>
                   </button>
                 );

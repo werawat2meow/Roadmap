@@ -17,9 +17,9 @@ export async function getWelfareEmployeeFields(employeeId: string | null) {
     .maybeSingle()
     .overrideTypes<WelfareEmployeeLevel, { merge: false }>();
   if (error) throw error;
-  const row = data;
-  const level = row?.position_levels?.level_code?.trim().toUpperCase();
-  if (!row?.position_level_id || !level || !/^P?(?:[2-9]|10)$/.test(level)) {
+  const levels: { level_code: string | null } | { level_code: string | null }[] | null = data?.position_levels ?? null;
+  const level = (Array.isArray(levels) ? levels[0] : levels)?.level_code?.trim().toUpperCase();
+  if (!data?.position_level_id || !level || !/^P?(?:[2-9]|10)$/.test(level)) {
     return { ok: false, message: "กรุณาตรวจสอบระดับ P2–P10 ในทะเบียนพนักงานก่อนออกหนังสือแจ้งสวัสดิการ" } as const;
   }
 

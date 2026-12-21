@@ -1,19 +1,13 @@
 import { NextResponse } from "next/server";
-import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { renderIncomeCertificate } from "@/components/employment_contract_attachments/income_certificate";
-import { getEmployeeWithCompensation, compensationInput } from "../shared";
-import type { IncomeCertificateEmployeeData, IncomeCertificateFormData } from "@/components/employment_contract_attachments/income_certificate/types";
+import { authorizeEmployeeForms, getEmployeeWithCompensation, compensationInput } from "../shared";
+import type { IncomeCertificateFormData } from "@/components/employment_contract_attachments/income_certificate/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function auth() {
-  const guard = await requireScopedAccess("ems.employees", "view", { scopeType: "employee", lineageScope: true });
-  return guard.ok && "applyEmployeeScope" in guard && "canAccessEmployee" in guard ? guard : null;
-}
-
-function mapEmployee(employee: any, compensation: any, company: any): IncomeCertificateEmployeeData {
+function mapEmployee(employee: any, compensation: any, company: any) {
   return {
     company,
     employeeCode: employee.employee_code || "",
@@ -36,7 +30,7 @@ function mapEmployee(employee: any, compensation: any, company: any): IncomeCert
 }
 
 export async function GET(request: Request) {
-  const guard = await auth();
+  const guard = await authorizeEmployeeForms();
   if (!guard) return NextResponse.json({ error: "ไม่มีสิทธิ์ใช้งานเอกสาร" }, { status: 403 });
   const employeeId = new URL(request.url).searchParams.get("employeeId") || "";
   if (!employeeId) return NextResponse.json({ error: "กรุณาเลือกพนักงาน" }, { status: 400 });
@@ -48,7 +42,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const guard = await auth();
+    const guard = await authorizeEmployeeForms();
     if (!guard) return NextResponse.json({ error: "ไม่มีสิทธิ์ใช้งานเอกสาร" }, { status: 403 });
     const form = await request.json() as IncomeCertificateFormData;
     if (!form.employeeId || !Array.isArray(form.variableIncome) || form.variableIncome.length !== 6 || form.variableIncome.some(row => !row.month || !row.type)) {

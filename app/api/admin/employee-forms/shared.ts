@@ -1,19 +1,22 @@
 import { supabaseAdmin } from "@/lib/supabaseServer";
-import { getCurrentEmployeeCompensation, getEmployeeDocumentData, compensationAmount } from "@/components/employment_contract_attachments/employeeData";
+import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
+import { getCurrentEmployeeCompensation, compensationAmount } from "@/components/employment_contract_attachments/employeeData";
 import type { EmploymentAttachmentInput } from "@/components/employment_contract_attachments/types";
 
-type AdminGuard = {
-  applyEmployeeScope?: (query: unknown) => unknown;
-  canAccessEmployee?: (employee: unknown) => boolean;
-};
+export async function authorizeEmployeeForms() {
+  const guard = await requireScopedAccess("ems.employees", "view", { scopeType: "employee", lineageScope: true });
+  if (!guard.ok || !("applyEmployeeScope" in guard) || !("canAccessEmployee" in guard)) return null;
+  return guard;
+}
+
+export type AdminGuard = NonNullable<Awaited<ReturnType<typeof authorizeEmployeeForms>>>;
 
 export async function getScopedEmployee(employeeId: string, guard: AdminGuard) {
   const query = supabaseAdmin.from("employees").select("id,employee_code,first_name_th,middle_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nick_name,citizen_id,passport_no,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,start_work_date,hire_date,status,employee_statuses(status_code,status_name),positions(position_name),position_levels(level_code),departments(department_name),divisions(division_name),units(unit_name),companies(company_code,company_name_en,company_name_th,address,subdistrict,district,province,postcode,tax_id,phone,email,logo_path,logo_url)").eq("id", employeeId).eq("is_deleted", false);
-  const scopedQuery = typeof guard.applyEmployeeScope === "function" ? guard.applyEmployeeScope(query) : query;
-  const { data, error } = await (scopedQuery as typeof query).maybeSingle();
+  const { data, error } = await guard.applyEmployeeScope(query).maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  if (typeof guard.canAccessEmployee === "function" && !guard.canAccessEmployee(data)) return null;
+  if (!guard.canAccessEmployee(data)) return null;
   return data as any;
 }
 
@@ -67,11 +70,11 @@ export function businessRateFromCompensation(compensation: any): number | undefi
 }
 
 export function compensationInput(compensation: any) {
-  return compensation ? {
-    salary: Number(compensation.base_salary || 0),
+  return {
+    salary: Number(compensation?.base_salary || 0),
     positionAllowance: compensationAmount(compensation, "POSITION_ALLOWANCE"),
     livingAllowance: compensationAmount(compensation, "LIVING_ALLOWANCE"),
     specialAllowance: compensationAmount(compensation, "SPECIAL_AGREEMENT"),
     fuelAllowance: compensationAmount(compensation, "FUEL_ALLOWANCE"),
-  } : {};
+  };
 }

@@ -9,17 +9,12 @@ import { renderDrivingAccident } from "@/components/employment_contract_attachme
 import { renderTipConsent } from "@/components/employment_contract_attachments/tip_consent";
 import { canDelegate, validForm, type AuthorityForm } from "@/components/employment_contract_attachments/internal_management_authority/model";
 import { numberToEnglishBahtText, numberToThaiBahtText } from "@/app/recruitment/lib/contracts/formatContractData";
-import { buildAttachmentInput, employeeName, getEmployeeWithCompensation, getScopedEmployee, businessRateFromCompensation } from "../shared";
+import { authorizeEmployeeForms, type AdminGuard, buildAttachmentInput, employeeName, getEmployeeWithCompensation, getScopedEmployee, businessRateFromCompensation } from "../shared";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function authorized() {
-  const guard = await requireScopedAccess("ems.employees", "view", { scopeType: "employee", lineageScope: true });
-  return guard.ok && "applyEmployeeScope" in guard && "canAccessEmployee" in guard ? guard : null;
-}
-
-async function searchEmployees(guard: any, queryText: string) {
+async function searchEmployees(guard: AdminGuard, queryText: string) {
   let query = supabaseAdmin.from("employees").select("id,employee_code,first_name_th,middle_name_th,last_name_th").eq("is_deleted", false).order("first_name_th").limit(40);
   if (queryText.trim()) {
     const q = queryText.trim().replace(/[,%]/g, " ");
@@ -31,14 +26,14 @@ async function searchEmployees(guard: any, queryText: string) {
   return (data || []).map((item: any) => ({ id: item.id, label: [item.employee_code, [item.first_name_th, item.middle_name_th, item.last_name_th].filter(Boolean).join(" ")].filter(Boolean).join(" · ") }));
 }
 
-async function getPerson(id: string, guard: any) {
+async function getPerson(id: string, guard: AdminGuard) {
   const person = await getScopedEmployee(id, guard);
   if (!person) return null;
   return { id, name: employeeName(person), position: person.positions?.position_name || "", department: person.departments?.department_name || "", level: person.position_levels?.level_code || "", photoPath: person.employee_photo_path || null };
 }
 
 export async function GET(request: Request) {
-  const guard = await authorized();
+  const guard = await authorizeEmployeeForms();
   if (!guard) return NextResponse.json({ error: "ไม่มีสิทธิ์ใช้งานเอกสาร" }, { status: 403 });
   try {
     const params = new URL(request.url).searchParams;
@@ -62,7 +57,7 @@ function numericRate(raw: unknown) {
 
 export async function POST(request: Request) {
   try {
-    const guard = await authorized();
+    const guard = await authorizeEmployeeForms();
     if (!guard) return NextResponse.json({ error: "ไม่มีสิทธิ์ใช้งานเอกสาร" }, { status: 403 });
     const body = await request.json();
     const kind = String(body.kind || "");

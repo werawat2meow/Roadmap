@@ -9,7 +9,11 @@ import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/emp
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
 import { drawCompanyLogo, formatDocumentDate, splitDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
 import type { ContractSigner, EmploymentContractData } from "./types";
-import { numberToEnglishBahtText, numberToThaiBahtText } from "./formatContractData";
+import {
+  numberToEnglishBahtText,
+  numberToThaiBahtText,
+  type ContractNumericValue,
+} from "./formatContractData";
 
 type CompensationExtras = Partial<Record<"livingAllowance" | "fuelAllowance" | "businessRate" | "otherAllowance", number>>;
 

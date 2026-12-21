@@ -31,6 +31,8 @@ export type EmploymentAttachmentInput = {
   nationality?: string | null;
   idOrPassport?: string | null;
   employeePhone?: string | null;
+  nicknameEn?: string | null;
+  employeeAddressEn?: string | null;
   employeeAddressTh?: string | null;
   companyNameTh?: string | null;
   companyNameEn?: string | null;
@@ -56,6 +58,11 @@ export type EmploymentAttachmentInput = {
   totalSalary?: number | string | null;
   signerName?: string | null;
   signerPosition?: string | null;
+  issueDate?: string | null;
+  briefedByName?: string | null;
+  briefedByPosition?: string | null;
+  witnessOneName?: string | null;
+  witnessTwoName?: string | null;
 };
 
 export type EmploymentAttachmentDefinition = {

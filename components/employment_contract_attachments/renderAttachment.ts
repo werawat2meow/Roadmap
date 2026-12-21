@@ -10,6 +10,8 @@ import type {
 } from "./types";
 import { renderWelfareNotice } from "./welfare_notice";
 import { renderWorkPermitDepositLetter } from "./work_permit_deposit_letter";
+import { renderDrivingAccident } from "./driving_accident";
+import { renderTipConsent } from "./tip_consent";
 
 export async function renderEmploymentAttachment(
   key: EmploymentAttachmentKey,
@@ -39,6 +41,10 @@ export async function renderEmploymentAttachment(
       throw new Error("Income Certificate ต้องสร้างผ่าน API ที่รับ employeeId และข้อมูล variable income");
     case "resignation_form":
       throw new Error("Resignation Form ต้องสร้างผ่าน API ที่รับ employeeId และข้อมูล HR");
+    case "driving_accident":
+      return renderDrivingAccident(input);
+    case "restaurant_staff_trip":
+      return renderTipConsent(input);
     default:
       throw new Error(`ยังไม่รองรับการสร้างเอกสารแนบ: ${key}`);
   }

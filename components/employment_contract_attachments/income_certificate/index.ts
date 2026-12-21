@@ -15,6 +15,13 @@ function drawMoneyCell(page: PDFPage, font: PDFFont, value: unknown, x: number, 
   drawCell(page, font, moneyText(value), x, top, width, 7, "right");
 }
 
+function serviceDuration(start: string, end: string) {
+  const [d, m, y] = formatGregorianDate(start).split("/").map(Number);
+  const [day, month, year] = formatGregorianDate(end).split("/").map(Number);
+  const months = (year - y) * 12 + month - m - Number(day < d);
+  return months >= 0 ? `${Math.floor(months / 12)} ปี ${months % 12} เดือน` : "";
+}
+
 export async function renderIncomeCertificate(
   employee: IncomeCertificateEmployeeData,
   form: IncomeCertificateFormData,
@@ -29,33 +36,35 @@ export async function renderIncomeCertificate(
   const variableTotal = variableRows.reduce((sum, row) => sum + numberValue(row.amount), 0);
   const variableAverage = variableRows.length ? variableTotal / variableRows.length : 0;
 
-  drawCell(page, font, referenceNo, 96, 98, 180, 7);
-  drawCell(page, font, formatGregorianDate(form.issueDate), 469, 108, 84, 7, "right");
+  drawCell(page, font, referenceNo, 96, 90, 180, 7);
+  drawCell(page, font, formatGregorianDate(form.issueDate), 526, 91, 27, 5.5, "right");
 
-  drawCell(page, font, employee.employeeNameTh, 164, 213, 380, 7.2);
-  drawCell(page, font, employee.idOrPassport, 164, 228, 130, 7.2);
-  drawCell(page, font, employee.employeeCode, 419, 228, 130, 7.2);
-  drawCell(page, font, employee.position, 164, 243, 130, 7.2);
-  drawCell(page, font, employee.level, 419, 243, 130, 7.2);
-  drawCell(page, font, employee.department, 164, 258, 130, 7.2);
-  drawCell(page, font, employee.employmentStatus, 419, 258, 130, 7.2);
-  drawCell(page, font, formatGregorianDate(employee.startDate), 164, 273, 130, 7.2);
+  drawCell(page, font, employee.company?.company_name_th, 227, 162, 103, 6, "center");
+  drawCell(page, font, serviceDuration(employee.startDate, form.issueDate), 419, 260, 130);
+  drawCell(page, font, employee.employeeNameTh, 164, 200, 380, 7.2);
+  drawCell(page, font, employee.idOrPassport, 164, 215, 130, 7.2);
+  drawCell(page, font, employee.employeeCode, 419, 215, 130, 7.2);
+  drawCell(page, font, employee.position, 164, 230, 130, 7.2);
+  drawCell(page, font, employee.level, 419, 230, 130, 7.2);
+  drawCell(page, font, employee.department, 164, 245, 130, 7.2);
+  drawCell(page, font, employee.employmentStatus, 419, 245, 130, 7.2);
+  drawCell(page, font, formatGregorianDate(employee.startDate), 164, 260, 130, 7.2);
 
-  drawMoneyCell(page, font, employee.salary, 204, 342, 82);
-  drawMoneyCell(page, font, employee.positionAllowance, 204, 357, 82);
-  drawCell(page, font, formatPdfMoney(employee.specialAllowance), 204, 372, 82, 7, "right");
-  drawMoneyCell(page, font, employee.fuelAllowance, 204, 387, 82);
-  drawMoneyCell(page, font, form.otherIncome, 204, 402, 82);
-  drawMoneyCell(page, font, employee.salary + employee.positionAllowance + employee.livingAllowance + employee.specialAllowance + employee.fuelAllowance + numberValue(form.otherIncome), 204, 417, 82);
+  drawMoneyCell(page, font, employee.salary, 204, 329, 82);
+  drawMoneyCell(page, font, employee.positionAllowance + employee.livingAllowance, 204, 344, 82);
+  drawCell(page, font, formatPdfMoney(employee.specialAllowance), 204, 359, 82, 7, "right");
+  drawMoneyCell(page, font, employee.fuelAllowance, 204, 374, 82);
+  drawMoneyCell(page, font, form.otherIncome, 204, 389, 82);
+  drawMoneyCell(page, font, employee.salary + employee.positionAllowance + employee.livingAllowance + employee.specialAllowance + employee.fuelAllowance + numberValue(form.otherIncome), 204, 405, 82);
 
   variableRows.forEach((row, index) => {
-    const top = 342 + index * 14.55;
+    const top = 329 + index * 14.55;
     drawCell(page, font, row.month, 307, top, 75, 6.5, "center");
     drawCell(page, font, row.type, 385, top, 90, 6.2, "center");
     drawMoneyCell(page, font, row.amount, 481, top, 68);
   });
-  drawMoneyCell(page, font, variableTotal, 481, 429.5, 68);
-  drawMoneyCell(page, font, variableAverage, 481, 444.5, 68);
+  drawMoneyCell(page, font, variableTotal, 481, 416, 68);
+  drawMoneyCell(page, font, variableAverage, 481, 431, 68);
 
   const benefits = form.additionalBenefits || [];
   for (let index = 0; index < 8; index++) {
@@ -65,15 +74,16 @@ export async function renderIncomeCertificate(
       : benefits[index]?.value;
     // UI order goes down the left column, then down the right.
     const left = index < 4;
-    const top = 517 + (index % 4) * 14.5;
-    // The travel row already contains "จ่ายตามจริง".
-    const x = left ? 190 : index === 4 ? 480 : 446;
+    const top = 504 + (index % 4) * 14.5;
+    const x = left ? 190 : 446;
     drawCell(page, font, benefitValue, x, top, (left ? 295 : 550) - x, 6.2, "center");
   }
 
-  drawCell(page, font, form.hrSignerName, 413, 700, 86, 7, "center");
-  drawCell(page, font, formatGregorianDate(form.hrSignerDate), 413, 722, 86, 7, "center");
+  drawCell(page, font, form.hrSignerName, 425, 675, 72, 7, "center");
+  drawCell(page, font, formatGregorianDate(form.hrSignerDate), 413, 690, 86, 7, "center");
 
+  drawCell(page, font, employee.company?.phone, 153, 750, 26, 4);
+  drawCell(page, font, employee.company?.email, 191, 750, 30, 4);
   return pdf.save();
 }
 

@@ -1,6 +1,5 @@
 import sharp from "sharp";
-import { rgb } from "pdf-lib";
-import { copyAllPages, embedAttachmentFont, loadTemplate } from "./pdfHelpers";
+import { splitDocumentDate, copyAllPages, embedAttachmentFont, loadTemplate } from "./pdfHelpers";
 import { drawTopCheckbox, drawTopText, formatGregorianDate } from "./pdfFormHelpers";
 import { canDelegate, departments, groups, validForm, type AuthorityForm } from "./internal_management_authority/model";
 import type { RenderedEmploymentAttachment } from "./types";
@@ -39,17 +38,17 @@ export async function renderInternalManagementAuthority(
     drawTopText(pages[page - 1], font, value, x * scale, y * scale - size * 0.65, width * scale, size, align);
   }
   function tick(page: number, x: number, y: number) {
-    drawTopCheckbox(pages[page - 1], font, true, (x - 3.6) * scale, (y - 3.6) * scale, 7.2 * scale);
+    drawTopCheckbox(pages[page - 1], font, true, (x - 3) * scale, (y - 3) * scale, 6 * scale);
   }
   for (const page of [1, 2]) cell(page, employee.name + "  |  " + employee.level, 430, 46, 226, 6.5, "right");
-  cell(1, formatGregorianDate(form.issueDate), 259, 158, 185);
-  cell(1, employee.level, 557, 158, 93);
-  cell(1, employee.name, 259, 183, 392);
-  cell(1, employee.position, 259, 207, 392);
-  cell(1, employee.department, 259, 242, 392);
+  cell(1, formatGregorianDate(form.issueDate), 259, 153, 185);
+  cell(1, employee.level, 557, 153, 93);
+  cell(1, employee.name, 259, 177, 392);
+  cell(1, employee.position, 259, 201, 392);
+  cell(1, employee.department, 259, 235, 392);
   const photo = await profilePhoto(employee.photoPath);
   if (photo) pages[0].drawImage(await pdf.embedJpg(photo), {
-    x: 57 * scale, y: (1000 - 263) * scale, width: 88 * scale, height: 114 * scale,
+    x: 59 * scale, y: (1000 - 256) * scale, width: 84 * scale, height: 112 * scale,
   });
   for (const { rows } of groups) {
     for (const [code, , page, y] of rows) {
@@ -68,15 +67,19 @@ export async function renderInternalManagementAuthority(
   }
   for (const [index, person] of [employee, approver].entries()) {
     const center = 202 + index * 302;
-    pages[1].drawRectangle({ x: (center - 135) * scale, y: 277 * scale, width: 270 * scale, height: 25 * scale, color: rgb(1, 1, 1) });
-    cell(2, "( " + person.name + " )", center - 130, 706, 260, 7, "center");
-    cell(2, "ตำแหน่ง " + person.position, center - 130, 718, 260, 7, "center");
+    cell(2, "( " + person.name + " )", center - 130, 685, 260, 7, "center");
+    cell(2, "ตำแหน่ง " + person.position, center - 130, 696, 260, 7, "center");
+    const dateCenters = [168.9, 182.6, 197.4];
+    splitDocumentDate(form.issueDate).forEach((part, i) => {
+      const width = i === 2 ? 12 : 9;
+      drawTopText(pages[1], font, part, dateCenters[i] + index * 255.1 - width / 2, 597, width, 5.6, "center");
+    });
   }
-  const centers = [182, 273, 358, 459, 526];
+  const centers = [182, 279.5, 377, 474.5, 572];
   departments.forEach((department, i) => {
-    if (form.notified.includes(department)) tick(2, centers[i], 758.5);
+    if (form.notified.includes(department)) tick(2, centers[i], 740.7);
   });
-  cell(2, employee.department || departments[4], 535, 759, 117, 6.5);
+  if (form.notified.includes(departments[4])) cell(2, employee.department, 578, 748, 76, 5);
   return { key: "internal_management_authority", filename: "Internal-Delegation-of-Authority.pdf", buffer: await pdf.save() };
 }
 

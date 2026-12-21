@@ -13,4 +13,6 @@ export * from "./income_certificate";
 export * from "./income_certificate/types";
 export * from "./resignation_form";
 export * from "./resignation_form/types";
+export * from "./driving_accident";
+export * from "./tip_consent";
 

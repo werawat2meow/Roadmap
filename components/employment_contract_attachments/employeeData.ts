@@ -58,7 +58,9 @@ export async function getCurrentEmployeeCompensation(employeeId: string) {
     )
     .eq("employee_id", employeeId)
     .eq("status", "active")
+    .is("effective_to", null)
     .order("effective_from", { ascending: false })
+    .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) throw error;

@@ -1,5 +1,5 @@
 import { drawCompanyHeader } from "./companyHeader";
-import type { PDFDocument } from "pdf-lib";
+import { type PDFDocument } from "pdf-lib";
 import { drawCellText, formatPdfMoney, VALUE_PADDING } from "./pdfCells";
 import { replaceTemplateRuns } from "./templateText";
 
@@ -15,7 +15,7 @@ export async function renderBusinessAgreementLetter(
   const [first, second] = pdf.getPages();
 
   // Only the two non-compete durations in this template are zero placeholders.
-  const durationPoints = [[332.95, 241.97], [429.19, 209.81]] as const;
+  const durationPoints = [[332.95, 238.73], [429.19, 206.45]] as const;
   replaceTemplateRuns(first, durationPoints.map(([x, y]) => {
     const prefix = `${x} ${y} Tm\r\n0.549 0.616 0.769 rg\r\n0.549 0.616 0.769 RG\r\n`;
     return [prefix + "[(0)] TJ", prefix + "[] TJ"];
@@ -43,18 +43,18 @@ export async function renderBusinessAgreementLetter(
       paddingLeft: VALUE_PADDING, paddingRight: VALUE_PADDING, lineHeight: 10.5, maxLines: 2,
     });
   }
-  cell(input.contractNo, 153, 640, 145, 26);
-  cell(formatDocumentDate(input.contractDate, "numeric"), 408, 640, 145, 26);
-  cell([input.companyNameTh, input.companyNameEn].filter(Boolean).join("\n"), 153, 589, 400, 26, true);
-  cell(input.companyAddressTh, 153, 563, 400, 26, true);
-  cell(input.signerName, 153, 537, 145, 26);
-  cell(input.signerPosition, 408, 537, 145, 26);
-  cell(input.employeeNameTh, 153, 486.5, 145, 26);
-  cell(input.nickname, 408, 486.5, 145, 26);
-  cell(input.employeeAddressTh, 153, 460.5, 400, 26, true);
+  cell(input.contractNo, 153, 630, 145, 26);
+  cell(formatDocumentDate(input.contractDate, "numeric"), 408, 630, 145, 26);
+  cell([input.companyNameTh, input.companyNameEn].filter(Boolean).join("\n"), 153, 580, 400, 26, true);
+  cell([input.companyAddressTh, input.companyAddressEn].filter(Boolean).join("\n"), 153, 556, 400, 26, true);
+  cell(input.signerName, 153, 531, 145, 26);
+  cell(input.signerPosition, 408, 531, 145, 26);
+  cell([input.employeeNameTh, input.employeeNameEn].filter(Boolean).join("\n"), 153, 481, 145, 26);
+  cell([input.nickname, input.nicknameEn].filter(Boolean).join("\n"), 408, 481, 145, 26);
+  cell([input.employeeAddressTh, input.employeeAddressEn].filter(Boolean).join("\n"), 153, 456, 400, 26, true);
   if (input.businessRate !== undefined) {
-    cell(formatPdfMoney(input.businessRate), 153, 410, 145, 26);
-    cell(input.businessRateWords, 153, 384, 400, 26, true);
+    cell(formatPdfMoney(input.businessRate), 153, 405, 145, 26);
+    cell(input.businessRateWords, 153, 379, 400, 26, true);
   }
 
   if (second) {
@@ -64,11 +64,11 @@ export async function renderBusinessAgreementLetter(
       const content = value(name).replace(/\s+/g, " ");
       if (content) {
         const size = Math.min(7.5, 74 / font.widthOfTextAtSize(content, 1));
-        drawAttachmentText(second, font, content, 133 + offset, 486.5, size, 74, "center");
+        drawAttachmentText(second, font, content, 133 + offset, 476, size, 74, "center");
       }
-      drawAttachmentText(second, font, day, 159.7 + offset, 446.5, 6.5, 11, "center");
-      drawAttachmentText(second, font, month, 176.3 + offset, 446.5, 6.5, 11, "center");
-      drawAttachmentText(second, font, year, 192.5 + offset, 446.5, 6.5, 16, "center");
+      drawAttachmentText(second, font, day, 159.7 + offset, 435, 6.5, 11, "center");
+      drawAttachmentText(second, font, month, 176.3 + offset, 435, 6.5, 11, "center");
+      drawAttachmentText(second, font, year, 192.5 + offset, 435, 6.5, 16, "center");
     }
   }
 

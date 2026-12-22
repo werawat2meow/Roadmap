@@ -30,7 +30,7 @@ export async function GET(
     division_id,
     unit_id,
     position_level_id,
-    branches(branch_name),
+    branches!employees_branch_id_fkey(branch_name),
     departments(department_name),
     divisions(division_name),
     units(unit_name),

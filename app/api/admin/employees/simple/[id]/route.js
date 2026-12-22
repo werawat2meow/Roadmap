@@ -7,7 +7,7 @@ import {
   reserveEmployeeCode,
 } from "@/lib/employee/employeeCodeGenerator";
 import { getLatestEmployeeResignationReason, recordEmployeeResignation } from "@/lib/employee/employeeStatusChangeHistory";
-import { normalizeCitizenId, normalizeCompensationComponents, saveCompensationComponents } from "@/lib/employee/createSimpleEmployee";
+import { canSelectWorkBranch, normalizeCitizenId, normalizeCompensationComponents, saveCompensationComponents } from "@/lib/employee/createSimpleEmployee";
 
 const value = (input) => String(input ?? "").trim();
 const nullable = (input) => value(input) || null;
@@ -34,7 +34,7 @@ export async function GET(_request, { params }) {
   try {
     const { id } = await params;
     const employee = await getOne("employees", id,
-      "id,employee_code,employee_status_id,first_name_th,last_name_th,first_name_en,last_name_en,nickname_th,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
+      "id,employee_code,employee_status_id,first_name_th,last_name_th,first_name_en,last_name_en,nickname_th,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,work_branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
     if (!employee) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(employee)) return fail("ไม่มีสิทธิ์ดูพนักงานคนนี้", 403);
     const { data: codes, error } = await supabaseAdmin.from("employee_legacy_codes")
@@ -66,7 +66,7 @@ export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
     const current = await getOne("employees", id,
-      "id,employee_code,employee_status_id,company_id,branch_group_id,branch_id,department_id,division_id,unit_id");
+      "id,employee_code,employee_status_id,company_id,branch_group_id,branch_id,work_branch_id,department_id,division_id,unit_id");
     if (!current) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(current)) return fail("ไม่มีสิทธิ์แก้ไขพนักงานคนนี้", 403);
     const body = await request.json();
@@ -123,6 +123,12 @@ export async function PATCH(request, { params }) {
     const target = { company_id: branch.company_id, branch_id: branch.id,
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id) };
     if (!guard.canAccessEmployee(target)) return fail("ไม่มีสิทธิ์ย้ายพนักงานไปหน่วยงานนี้", 403);
+    const updateWorkBranch = Object.hasOwn(body, "work_branch_id");
+    const workBranchId = nullable(body.work_branch_id) || branch.id;
+    if (updateWorkBranch && workBranchId !== branch.id && workBranchId !== current.work_branch_id &&
+        !(await canSelectWorkBranch(workBranchId))) {
+      return fail("ไม่พบสถานที่ทำงานจริงหรือไม่มีสิทธิ์เลือก", 403);
+    }
     if (false) {
     const { data: link, error: linkError } = await supabaseAdmin.from("branch_departments")
       .select("id").eq("branch_id", branch.id).eq("department_id", department.id).maybeSingle();
@@ -260,6 +266,7 @@ export async function PATCH(request, { params }) {
       current_subdistrict_code: nullable(body.current_subdistrict_code),
       start_work_date: value(body.start_work_date), hire_date: value(body.start_work_date),
       company_id: branch.company_id, branch_group_id: branch.group_id, branch_id: branch.id,
+      ...(updateWorkBranch ? { work_branch_id: workBranchId } : {}),
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id),
       position_id: position.id, position_family_id: position.position_family_id,
       job_id: position.job_id, position_level_id: level.id,

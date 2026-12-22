@@ -580,6 +580,7 @@ model sessions {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model sso_domains {
   id              String        @id @db.Uuid
   sso_provider_id String        @db.Uuid
@@ -595,6 +596,7 @@ model sso_domains {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -648,6 +650,7 @@ model sso_providers {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -1041,6 +1044,7 @@ model benefit_notifications {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model benefit_policy_rules {
   id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   benefit_id         String   @db.Uuid
@@ -1326,6 +1330,7 @@ model branches {
   branch_groups                                                                branch_groups?                     @relation(fields: [group_id], references: [id], onUpdate: NoAction)
   compensation_policy_scopes                                                   compensation_policy_scopes[]
   employees                                                                    employees[]
+  employees_employees_work_branch_idTobranches                                 employees[]                        @relation("employees_work_branch_idTobranches")
   gl_mappings                                                                  gl_mappings[]
   management_assignment_scopes                                                 management_assignment_scopes[]
   management_assignments                                                       management_assignments[]
@@ -1623,6 +1628,7 @@ model employees {
   current_district_code                                                                           String?
   current_subdistrict_code                                                                        String?
   contract_number                                                                                 String?
+  work_branch_id                                                                                  String?                              @db.Uuid
   benefit_entitlements                                                                            benefit_entitlements[]
   benefit_requests                                                                                benefit_requests[]
   benefit_usage_logs                                                                              benefit_usage_logs[]
@@ -1680,6 +1686,7 @@ model employees {
   other_employees                                                                                 employees[]                          @relation("employeesToemployees")
   titles                                                                                          titles?                              @relation(fields: [title_id], references: [id], onUpdate: NoAction)
   units                                                                                           units?                               @relation(fields: [unit_id], references: [id], onUpdate: NoAction)
+  branches_employees_work_branch_idTobranches                                                     branches?                            @relation("employees_work_branch_idTobranches", fields: [work_branch_id], references: [id], onUpdate: NoAction)
   leave_attendance_import_rows                                                                    leave_attendance_import_rows[]
   leave_attendance_records                                                                        leave_attendance_records[]
   leave_work_schedule_days                                                                        leave_work_schedule_days[]
@@ -1732,6 +1739,7 @@ model employees {
   @@index([supervisor_employee_id], map: "idx_employees_supervisor")
   @@index([salary_structure_id], map: "idx_employees_salary_structure_id")
   @@index([is_deleted], map: "idx_employees_is_deleted")
+  @@index([work_branch_id], map: "idx_employees_work_branch_id")
   @@schema("public")
 }
 
@@ -2562,7 +2570,7 @@ model recruit_job_applications {
   titles                                                                            titles?                           @relation(fields: [title_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   units                                                                             units?                            @relation(fields: [unit_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   user_accounts                                                                     user_accounts?                    @relation(fields: [user_approve], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  recruit_job_documents                                                             recruit_job_documents[]                       @ignore
+  recruit_job_documents                                                             recruit_job_documents[]                  @ignore
   recruit_job_education_history                                                     recruit_job_education_history[]
   recruit_job_interviews                                                            recruit_job_interviews[]
   recruit_job_skills                                                                recruit_job_skills[]
@@ -2586,7 +2594,7 @@ model recruit_job_documents {
   created_at               DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at               DateTime?                 @db.Timestamptz(6)
   id                       String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  recruit_job_applications recruit_job_applications? @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction) @ignore
+  recruit_job_applications recruit_job_applications? @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@ignore
   @@schema("public")
@@ -3663,6 +3671,7 @@ model employee_code_settings {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model employee_running_numbers {
   id                       String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id               String                 @db.Uuid
@@ -4017,6 +4026,7 @@ model salary_components {
 }
 
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4449,6 +4459,7 @@ model recruit_additional_cost {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model deduction_types {
   id                                                      String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                              String         @db.Uuid
@@ -4486,6 +4497,7 @@ model deduction_types {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4722,6 +4734,7 @@ model employee_statutory_profiles {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model formula_variables {
   id                                                        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                                String         @db.Uuid
@@ -4756,6 +4769,7 @@ model formula_variables {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -4856,6 +4870,7 @@ model hr_policy_versions {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model payroll_formulas {
   id                                                       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                               String         @db.Uuid
@@ -4894,6 +4909,7 @@ model payroll_formulas {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -5002,6 +5018,7 @@ model payroll_run_items {
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model payroll_runs {
   id                                                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   company_id                                           String              @db.Uuid
@@ -5059,6 +5076,7 @@ model recruit_benefit_center {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -5140,6 +5158,7 @@ model tax_rate_brackets {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
@@ -5987,14 +6006,17 @@ model leave_work_schedule_days {
   published_at                  DateTime?                       @db.Timestamptz(6)
   created_at                    DateTime                        @default(now()) @db.Timestamptz(6)
   updated_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  share_link_id                 String?                         @db.Uuid
   employees                     employees                       @relation(fields: [employee_id], references: [id], onUpdate: NoAction)
   leave_work_schedule_periods   leave_work_schedule_periods     @relation(fields: [period_id], references: [id], onUpdate: NoAction)
+  leave_schedule_share_links    leave_schedule_share_links?     @relation(fields: [share_link_id], references: [id], onUpdate: NoAction)
   leave_work_shifts             leave_work_shifts?              @relation(fields: [shift_id], references: [id], onUpdate: NoAction)
   leave_work_schedule_intervals leave_work_schedule_intervals[]
 
   @@unique([employee_id, work_date, revision], map: "leave_work_schedule_days_revision_unique")
   @@index([period_id, state, work_date], map: "leave_work_schedule_days_period_idx")
   @@index([branch_id, department_id, division_id, unit_id], map: "leave_work_schedule_days_scope_idx")
+  @@index([share_link_id])
   @@schema("public")
 }
 
@@ -6392,18 +6414,19 @@ model employee_movement_records {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model leave_schedule_share_links {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  token_hash    String    @unique
-  year          Int
-  month         Int
-  branch_id     String    @db.Uuid
-  department_id String    @db.Uuid
-  division_id   String?   @db.Uuid
-  unit_id       String?   @db.Uuid
-  created_by    String    @db.Uuid
-  created_at    DateTime  @default(now()) @db.Timestamptz(6)
-  expires_at    DateTime  @db.Timestamptz(6)
-  revoked_at    DateTime? @db.Timestamptz(6)
+  id                       String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token_hash               String                     @unique
+  year                     Int
+  month                    Int
+  branch_id                String                     @db.Uuid
+  department_id            String                     @db.Uuid
+  division_id              String?                    @db.Uuid
+  unit_id                  String?                    @db.Uuid
+  created_by               String                     @db.Uuid
+  created_at               DateTime                   @default(now()) @db.Timestamptz(6)
+  expires_at               DateTime                   @db.Timestamptz(6)
+  revoked_at               DateTime?                  @db.Timestamptz(6)
+  leave_work_schedule_days leave_work_schedule_days[]
 
   @@index([year, month, branch_id, department_id], map: "leave_schedule_share_links_scope_idx")
   @@schema("public")
@@ -7330,6 +7353,14 @@ model employee_employment_contracts {
   @@index([company_id, running_year], map: "idx_employee_employment_contracts_company_year")
   @@index([contract_date], map: "idx_employee_employment_contracts_contract_date")
   @@index([employee_id], map: "idx_employee_employment_contracts_employee")
+  @@schema("public")
+}
+
+model income_certificate_running_numbers {
+  running_year   Int      @id
+  running_number Int      @default(0)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+
   @@schema("public")
 }
 

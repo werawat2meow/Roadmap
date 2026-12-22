@@ -27,7 +27,7 @@ export async function GET() {
       unit_id,
       position_level_id,
       employee_photo_url,
-      branches(branch_name),
+      branches!employees_branch_id_fkey(branch_name),
       departments(department_name),
       divisions(division_name),
       units(unit_name),

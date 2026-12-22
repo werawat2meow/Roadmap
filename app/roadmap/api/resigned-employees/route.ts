@@ -14,7 +14,7 @@ export async function GET() {
       status, employee_statuses:employee_statuses!employees_employee_status_id_fkey(status_code),
       employee_status_change_history(reason, effective_date, changed_at),
       branch_id, department_id, division_id, unit_id, position_level_id,
-      branches(branch_code, branch_name, branch_image_url, presentation_text_color, presentation_muted_text_color), departments(department_name),
+      branches!employees_branch_id_fkey(branch_code, branch_name, branch_image_url, presentation_text_color, presentation_muted_text_color), departments(department_name),
       divisions(division_name), units(unit_name),
       position_levels(level_code, level_name), positions(position_name)
     `,

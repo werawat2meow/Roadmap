@@ -25,6 +25,31 @@ import EmployeeFormModal from "./EmployeeFormModal";
 
 const PAGE_SIZE = 10;
 
+const levelColors = {
+  P2: "bg-sky-100 text-sky-800 ring-sky-200",
+  P3: "bg-teal-100 text-teal-800 ring-teal-200",
+  P4: "bg-lime-100 text-lime-800 ring-lime-200",
+  P5: "bg-amber-100 text-amber-900 ring-amber-200",
+  P6: "bg-orange-100 text-orange-800 ring-orange-200",
+  P7: "bg-rose-100 text-rose-800 ring-rose-200",
+  P8: "bg-fuchsia-100 text-fuchsia-800 ring-fuchsia-200",
+  P9: "bg-violet-100 text-violet-800 ring-violet-200",
+  P10: "bg-indigo-100 text-indigo-800 ring-indigo-200",
+  P11: "bg-blue-700 text-white ring-blue-800",
+  P12: "bg-purple-800 text-white ring-purple-900",
+};
+
+function LevelBadge({ code }) {
+  const level = String(code ?? "").trim().toUpperCase();
+  const key = /^\d+$/.test(level) ? `P${level}` : level;
+  const color = levelColors[key] || "bg-slate-100 text-slate-700 ring-slate-200";
+  return (
+    <span className={`inline-flex min-w-12 justify-center rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${color}`}>
+      {code || "-"}
+    </span>
+  );
+}
+
 const employeeForms = [
   {
     key: "employment-contract",
@@ -126,6 +151,11 @@ const employeeForms = [
     tone: "from-teal-500 to-cyan-600",
   },
 ];
+
+function formatStartDate(value) {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T|$)/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : value || "-";
+}
 
 function employeeName(employee) {
   return (
@@ -297,9 +327,7 @@ export default function EmployeeListCard({
                       </div>
                     </td>
                     <td className="px-6 py-4 text-center">
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-                        {employee.position_levels?.level_code || "-"}
-                      </span>
+                      <LevelBadge code={employee.position_levels?.level_code} />
                     </td>
                     <td className="px-6 py-4 text-center">
                       <span
@@ -311,7 +339,7 @@ export default function EmployeeListCard({
                       </span>
                     </td>
                     <td className="px-6 py-4 text-center text-sm text-slate-700">
-                      {employee.start_work_date || "-"}
+                      {formatStartDate(employee.start_work_date)}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">

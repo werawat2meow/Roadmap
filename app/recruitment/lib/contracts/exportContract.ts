@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { templatePath } from "@/components/employment_contract_attachments/pdfHelpers";
+import type { ContractSigner, EmploymentContractData } from "./types";
 import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/employment-contract/types";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { orientationAccess } from "../orientation/access";
@@ -17,6 +20,7 @@ import {
   getEmploymentAttachmentDefinition,
   mergeEmploymentContractPdfs,
   renderEmploymentAttachment,
+  type RenderedEmploymentAttachment,
   type EmploymentAttachmentInput,
   type EmploymentAttachmentKey,
 } from "@/components/employment_contract_attachments";
@@ -60,11 +64,29 @@ export async function exportContractPdf(
     const signer = signers.find(item => item.id === signerId);
     if (!signer) return { error: contractErrorResponse("INVALID_SIGNER", "ผู้ลงนามไม่มีสิทธิ์ลงนามในสัญญานี้", 403) };
     const data = await buildEmploymentContractData(id, signer, requestUrl);
+    const result = await renderContractBundle(authorization.guard, data, signer, signatureType, attachmentKeys,
+      options, () => ensureContractNumberForApplication(id), id);
+    if (!result.error) await persistContractExportChoice(supabaseAdmin, id, signer.id, signatureType);
+    return result;
+  } catch (error) {
+    return { error: contractDataErrorResponse(error, "PDF_GENERATION_FAILED", "ไม่สามารถสร้างไฟล์สัญญาจ้างได้") };
+  }
+}
+
+export function pdfDownload(buffer: Uint8Array, filename: string) {
+  return new Response(new Uint8Array(buffer), { headers: {
+    "Content-Type": "application/pdf",
+    "Content-Disposition": `attachment; filename="employment-contract.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+    "Cache-Control": "no-store",
+  } });
+}
+
+async function resolvePeople(guard: Parameters<typeof attachmentPeople>[0], data: EmploymentContractData, options: AttachmentOptions) {
     const personIds = [options.briefedById, options.witnessOneId, options.witnessTwoId]
       .filter((value): value is string => !!value);
     const names = new Map<string, string>();
     if (personIds.length) {
-      const people = await attachmentPeople(authorization.guard, { ids: [...new Set(personIds)] });
+      const people = await attachmentPeople(guard, { ids: [...new Set(personIds)] });
       for (const person of people) names.set(person.id, person.name);
       if (personIds.some(personId => !names.has(personId) || personId === data.employee.id)) {
         return { error: contractErrorResponse("INVALID_REQUEST_BODY", "กรุณาเลือกผู้ชี้แจงและพยานที่เข้าถึงได้และไม่ใช่เจ้าของสัญญา", 422) };
@@ -79,20 +101,40 @@ export async function exportContractPdf(
           samePersonName(name, owner) || samePersonName(name, [data.employee.prefixTH, owner].filter(Boolean).join(" ")))) {
       return { error: contractErrorResponse("INVALID_REQUEST_BODY", "พยานต้องไม่ซ้ำกัน และผู้ชี้แจงหรือพยานต้องไม่ใช่เจ้าของสัญญา", 422) };
     }
-    const welfare = attachmentKeys.includes("welfare_notice")
-      ? await getWelfareEmployeeFields(data.employee.id)
-      : null;
+    return { briefedByName, witnessOneName, witnessTwoName };
+}
+
+export async function renderContractBundle(
+  guard: Parameters<typeof attachmentPeople>[0],
+  data: EmploymentContractData,
+  signer: ContractSigner,
+  signatureType: EmployerSignatureType,
+  attachmentKeys: readonly EmploymentAttachmentKey[],
+  options: AttachmentOptions,
+  allocateNumber: () => Promise<string>,
+  applicationId?: string,
+  extras: Parameters<typeof renderEmployment119TemplatePdf>[4] = {},
+  prepared: readonly RenderedEmploymentAttachment[] = [],
+) {
+    const people = await resolvePeople(guard, data, options);
+    if (people.error) return { error: people.error };
+    const { briefedByName, witnessOneName, witnessTwoName } = people;
+    const welfare = applicationId && attachmentKeys.includes("welfare_notice")
+      ? await getWelfareEmployeeFields(data.employee.id) : null;
     if (welfare && !welfare.ok) {
       return { error: contractErrorResponse("CONTRACT_DATA_INCOMPLETE", welfare.message, 409) };
     }
-    // Validate all contract data before allocating a number. Every subsequent call,
-    // including 17 -> 15 approval, reuses the stored number through the same RPC.
-    const latestAuthorization = await authorizeContractAccess(id);
-    if (!latestAuthorization.ok) return { error: latestAuthorization.response };
-    data.contract.contractNo = await ensureContractNumberForApplication(id);
-    const contractBuffer = await renderEmployment119TemplatePdf(data, signer, signatureType, attachmentKeys);
+    if (applicationId) {
+      const latest = await authorizeContractAccess(applicationId);
+      if (!latest.ok) return { error: latest.response };
+    }
+    data.contract.contractNo = await allocateNumber();
+    const contractBuffer = await renderEmployment119TemplatePdf(data, signer, signatureType, attachmentKeys, extras);
     const attachments = [];
     const attachmentInput: EmploymentAttachmentInput = {
+      livingAllowance: extras.livingAllowance,
+      fuelAllowance: extras.fuelAllowance,
+      specialAllowance: extras.businessRate,
       employeeId: data.employee.id,
       briefedByName,
       witnessOneName,
@@ -135,34 +177,26 @@ export async function exportContractPdf(
       signerPosition: signer.positionTH,
     };
     for (const key of attachmentKeys) {
+      const ready = !applicationId && prepared.find(item => item.key === key);
+      if (ready) { attachments.push(ready); continue; }
       const definition = getEmploymentAttachmentDefinition(key);
       if (!definition?.available) throw new Error(`เอกสารแนบ ${key} ยังไม่มี template`);
       let input = attachmentInput;
       if (key === "welfare_notice" && welfare?.ok) {
         input = { ...attachmentInput, ...welfare.fields };
-      } else if (key === "orientation_acknowledgement") {
-        input = { ...attachmentInput, ...await orientationFields(id, options) };
+      } else if (applicationId && key === "orientation_acknowledgement") {
+        input = { ...attachmentInput, ...await orientationFields(applicationId, options) };
       }
-      attachments.push(await renderEmploymentAttachment(key, input));
+      if (!applicationId && (key === "income_certificate" || key === "resignation_form")) {
+        const filename = key === "income_certificate" ? "Income_Certificate_Template.pdf" : "Resignation_Form_Template.pdf";
+        attachments.push({ key, filename, buffer: await readFile(templatePath(filename)) });
+      } else {
+        attachments.push(await renderEmploymentAttachment(key, input));
+      }
     }
     const buffer = attachments.length
       ? await mergeEmploymentContractPdfs(contractBuffer, attachments)
       : contractBuffer;
-    await persistContractExportChoice(supabaseAdmin, id, signer.id, signatureType);
-    const name = filenamePart(`${data.employee.firstNameTH} ${data.employee.lastNameTH}`) || "employee";
     const number = filenamePart(data.contract.contractNo) || "contract";
-    // Full application ID disambiguates identical names/numbers across companies.
-    const filename = `Contract_${number}.pdf`;
-    return { buffer, filename };
-  } catch (error) {
-    return { error: contractDataErrorResponse(error, "PDF_GENERATION_FAILED", "ไม่สามารถสร้างไฟล์สัญญาจ้างได้") };
-  }
-}
-
-export function pdfDownload(buffer: Uint8Array, filename: string) {
-  return new Response(new Uint8Array(buffer), { headers: {
-    "Content-Type": "application/pdf",
-    "Content-Disposition": `attachment; filename="employment-contract.pdf"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    "Cache-Control": "no-store",
-  } });
+    return { buffer, filename: `Contract_${number}.pdf` };
 }

@@ -18,6 +18,8 @@ export type IncomeCertificateFormData = {
   hrSignerName?: string;
   hrSignerDate?: string;
   variableIncome: IncomeVariableRow[];
+  manualCompensation?: Partial<Pick<IncomeCertificateEmployeeData,
+    "salary" | "positionAllowance" | "livingAllowance" | "specialAllowance" | "phoneAllowance" | "ocAllowance" | "fuelAllowance">>;
 };
 
 export type IncomeCertificateEmployeeData = {

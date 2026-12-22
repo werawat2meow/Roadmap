@@ -7,7 +7,7 @@ import { replaceTemplateRuns } from "@/components/employment_contract_attachment
 
 import type { EmployerSignatureType } from "@/app/recruitment/components/pdf/employment-contract/types";
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
-import { drawCompanyLogo, formatDocumentDate, splitDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
+import { formatDocumentDate } from "@/components/employment_contract_attachments/pdfHelpers";
 import type { ContractSigner, EmploymentContractData } from "./types";
 import {
   numberToEnglishBahtText,
@@ -47,18 +47,6 @@ function drawPlainText(
   const content = text(value);
   if (!content) return;
   page.drawText(content, { x, y, size: Math.min(fontSize, maxWidth / font.widthOfTextAtSize(content, 1)), font, color: BLACK });
-}
-
-function drawSegmentedDate(page: PDFPage, font: PDFFont, date: [string, string, string]): void {
-  // Page 4 slot centers in PDF points, measured from the left edge.
-  const centers = [164.5, 181, 200.4];
-  const size = 6.5;
-  date.forEach((part, index) => {
-    const left = centers[index] - font.widthOfTextAtSize(part, size) / 2;
-    for (const offset of [0, 255]) {
-      page.drawText(part, { x: left + offset, y: 318, size, font, color: BLACK });
-    }
-  });
 }
 
 const PAGE_ONE_CELLS = {
@@ -164,8 +152,6 @@ async function drawTemplateFields(
   }
   drawCellText({ page: first, font, value: formatTotalCompensation(data.employee.totalSalary), cell: PAGE_ONE_CELLS.total, fontSize: 6.5, horizontalAlign: "left", paddingLeft: VALUE_PADDING, maxLines: 1 });
 
-  await drawCompanyLogo(pdf, first, data.company.logo, 48, 754, 75, 36);
-
   // Checkbox centres in the four printed rows, measured from the PDF bottom.
   const rows: EmploymentAttachmentKey[][] = [
     ["welfare_notice", "internal_management_authority"],
@@ -184,7 +170,6 @@ async function drawTemplateFields(
 
   drawSignatureName(last, font, signer.nameTH, 170);
   drawSignatureName(last, font, fullName(data.employee.prefixTH, data.employee.firstNameTH, data.employee.lastNameTH), 425);
-  drawSegmentedDate(last, font, splitDocumentDate(data.contract.contractDateTH));
 }
 
 export async function renderEmployment119TemplatePdf(

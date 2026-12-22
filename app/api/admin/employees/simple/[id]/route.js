@@ -34,7 +34,7 @@ export async function GET(_request, { params }) {
   try {
     const { id } = await params;
     const employee = await getOne("employees", id,
-      "id,employee_code,employee_status_id,first_name_th,last_name_th,first_name_en,last_name_en,nickname_th,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
+      "id,employee_code,employee_status_id,first_name_th,middle_name_th,last_name_th,first_name_en,middle_name_en,last_name_en,nickname_th,nick_name,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
     if (!employee) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(employee)) return fail("ไม่มีสิทธิ์ดูพนักงานคนนี้", 403);
     const { data: codes, error } = await supabaseAdmin.from("employee_legacy_codes")
@@ -46,7 +46,7 @@ export async function GET(_request, { params }) {
     const salary = await getSalary(id);
     const resignationHistory = await getLatestEmployeeResignationReason(id);
     return NextResponse.json({ success: true, data: {
-      employee: { ...employee, base_salary: salary?.base_salary ?? null, resignation_reason: resignationHistory?.reason || "" },
+      employee: { ...employee, nickname_th: employee.nickname_th || employee.nick_name, base_salary: salary?.base_salary ?? null, resignation_reason: resignationHistory?.reason || "" },
       compensation_components: salary?.employee_compensation_components || [],
       legacy_codes: (codes || []).map((item) => item.legacy_code),
       has_user_account: Boolean(accounts?.length),
@@ -66,7 +66,7 @@ export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
     const current = await getOne("employees", id,
-      "id,employee_code,employee_status_id,company_id,branch_group_id,branch_id,department_id,division_id,unit_id");
+      "id,employee_code,employee_status_id,company_id,branch_group_id,branch_id,department_id,division_id,unit_id,start_work_date,hire_date");
     if (!current) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(current)) return fail("ไม่มีสิทธิ์แก้ไขพนักงานคนนี้", 403);
     const body = await request.json();
@@ -82,7 +82,8 @@ export async function PATCH(request, { params }) {
     if (hasSalary && salaryText && !/^\d{1,12}(\.\d{1,2})?$/.test(salaryText)) {
       return fail("เงินเดือนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
     }
-    const createUserAccount = body.create_user_account === true;
+    const contract119 = body.contract_119 === true;
+    const createUserAccount = !contract119 && body.create_user_account === true;
     if (createUserAccount) {
       const { data: existingAccounts, error: existingAccountError } = await supabaseAdmin.from("user_accounts")
         .select("id").eq("employee_id", id).limit(1);
@@ -93,8 +94,8 @@ export async function PATCH(request, { params }) {
     if (salary && !salaryText) {
       return fail("กรุณากรอกเงินเดือน หากไม่มีเงินเดือนให้ระบุ 0");
     }
-    let employeeCode = value(body.employee_code);
-    const legacyCodes = (Array.isArray(body.legacy_codes) ? body.legacy_codes : []).map(value).filter(Boolean);
+    let employeeCode = value(contract119 ? current.employee_code : body.employee_code);
+    const legacyCodes = (!contract119 && Array.isArray(body.legacy_codes) ? body.legacy_codes : []).map(value).filter(Boolean);
     if (createUserAccount && current.employee_code && !legacyCodes.includes(current.employee_code)) {
       legacyCodes.push(current.employee_code);
     }
@@ -168,7 +169,7 @@ export async function PATCH(request, { params }) {
     if (oldError) throw oldError;
     const previousCodes = new Set((oldCodes || []).map((row) => row.legacy_code));
     const additions = legacyCodes.filter((code) => !previousCodes.has(code));
-    const removals = [...previousCodes].filter((code) => !legacyCodes.includes(code));
+    const removals = contract119 ? [] : [...previousCodes].filter((code) => !legacyCodes.includes(code));
 
     let createdPositionId = null;
     if (creatingPosition) {
@@ -245,12 +246,16 @@ export async function PATCH(request, { params }) {
       initialLogin = { username: employeeCode, temporary_password: temporaryPassword, must_change_password: true };
     }
     const row = {
-      employee_code: employeeCode, first_name_th: value(body.first_name_th), last_name_th: value(body.last_name_th),
+      ...(!contract119 ? { employee_code: employeeCode } : {}),
+      first_name_th: value(body.first_name_th), last_name_th: value(body.last_name_th),
       first_name_en: nullable(body.first_name_en), last_name_en: nullable(body.last_name_en),
+      ...(Object.hasOwn(body, "middle_name_th") ? { middle_name_th: nullable(body.middle_name_th) } : {}),
+      ...(Object.hasOwn(body, "middle_name_en") ? { middle_name_en: nullable(body.middle_name_en) } : {}),
       nickname_th: nullable(body.nickname_th), nick_name: nullable(body.nickname_th),
       title_id: nullable(body.title_id), gender_id: nullable(body.gender_id), birth_date: nullable(body.birth_date),
       nationality_id: nullable(body.nationality_id), citizen_id: citizenId, passport_no: nullable(body.passport_no),
-      mobile_phone: nullable(body.mobile_phone), home_phone: nullable(body.home_phone), work_phone: nullable(body.work_phone),
+      mobile_phone: nullable(body.mobile_phone), home_phone: nullable(body.home_phone),
+      ...(Object.hasOwn(body, "work_phone") ? { work_phone: nullable(body.work_phone) } : {}),
       current_address_no: nullable(body.current_address_no), current_moo: nullable(body.current_moo),
       current_soi: nullable(body.current_soi), current_street: nullable(body.current_street),
       current_subdistrict: nullable(body.current_subdistrict), current_district: nullable(body.current_district),
@@ -258,7 +263,9 @@ export async function PATCH(request, { params }) {
       current_province_code: nullable(body.current_province_code),
       current_district_code: nullable(body.current_district_code),
       current_subdistrict_code: nullable(body.current_subdistrict_code),
-      start_work_date: value(body.start_work_date), hire_date: value(body.start_work_date),
+      ...(value(body.start_work_date) === (current.start_work_date || current.hire_date) ? {} : {
+        start_work_date: value(body.start_work_date), hire_date: value(body.start_work_date),
+      }),
       company_id: branch.company_id, branch_group_id: branch.group_id, branch_id: branch.id,
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id),
       position_id: position.id, position_family_id: position.position_family_id,

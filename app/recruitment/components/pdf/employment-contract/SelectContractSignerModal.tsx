@@ -1,4 +1,9 @@
 "use client";
+import { contract119Extras } from "@/components/employment_contract_attachments/contract119Extras";
+import { InternalAuthorityForm } from "@/app/admin/(employee-master)/employees/components/EmployeeFormModal";
+import { AssetReturnForm } from "@/app/admin/(employee-master)/employees/forms/asset-return/page";
+import IncomeCertificateForm from "@/components/employment_contract_attachments/income_certificate/IncomeCertificateForm";
+
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import JSZip from "jszip";
@@ -6,7 +11,7 @@ import { Alert, Button, Checkbox, Input, Modal, Select, Spin, message } from "an
 import { parseAttachmentOptions } from "@/app/recruitment/lib/contracts/attachmentOptions";
 
 import type { ContractSigner } from "@/app/recruitment/lib/contracts";
-import { EMPLOYMENT_ATTACHMENT_REGISTRY } from "@/components/employment_contract_attachments/registry";
+import { getEmploymentAttachmentDefinition, EMPLOYMENT_ATTACHMENT_REGISTRY } from "@/components/employment_contract_attachments/registry";
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
 import {
   DEFAULT_EMPLOYER_SIGNATURE_TYPE,
@@ -15,6 +20,8 @@ import {
 } from "./types";
 
 interface SelectContractSignerModalProps {
+  employeeMaster?: boolean;
+  contractNumber?: { expected: string; number: string; newDocument: boolean };
   contractId: string;
   contractIds?: string[];
   autoExport?: boolean;
@@ -27,9 +34,11 @@ interface SelectContractSignerModalProps {
 }
 
 interface SignerState {
+  endpoint: string;
   applicationId: string;
   employeeId?: string | null;
   employeeName: string;
+  employeeLevel?: string | null;
   signers: ContractSigner[];
   signerId?: string;
   employerSignatureType: EmployerSignatureType;
@@ -78,9 +87,12 @@ function filenameFromResponse(response: Response, fallback: string) {
   return (raw || fallback).split(/[\\/]/).pop() || fallback;
 }
 
-async function readSignerState(applicationId: string): Promise<SignerState> {
+async function readSignerState(applicationId: string, employeeMaster: boolean): Promise<SignerState> {
+  const endpoint = employeeMaster
+    ? `/api/admin/employee-forms/contract-119/${encodeURIComponent(applicationId)}`
+    : `/recruitment/api/contracts/${encodeURIComponent(applicationId)}`;
   const response = await fetch(
-    `/recruitment/api/contracts/${encodeURIComponent(applicationId)}/signers`,
+    `${endpoint}/signers`,
     { cache: "no-store" },
   );
   if (!response.ok) {
@@ -91,12 +103,16 @@ async function readSignerState(applicationId: string): Promise<SignerState> {
     currentSignerId?: string | null;
     currentEmployerSignatureType?: EmployerSignatureType | null;
     employeeName?: string;
+    employeeLevel?: string | null;
     employeeId?: string | null;
   };
   const signers = Array.isArray(body.data) ? body.data : [];
+  if (employeeMaster && !signers.length) throw new Error("ไม่พบผู้ลงนามที่เปิดใช้งาน กรุณาตรวจสอบการตั้งค่าผู้ลงนาม");
   return {
     applicationId,
+    endpoint,
     employeeName: body.employeeName || applicationId,
+    employeeLevel: body.employeeLevel,
     employeeId: body.employeeId,
     signers,
     signerId: body.currentSignerId || undefined,
@@ -131,15 +147,15 @@ function PersonSelect({ label, rows, value, exclude, disabled, onChange }: {
   const [people, setPeople] = useState<Person[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const applicationId = value?.manual ? undefined : rows[0]?.applicationId;
+  const endpoint = value?.manual ? undefined : rows[0]?.endpoint;
   useEffect(() => {
-    if (!applicationId) return;
+    if (!endpoint) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       setFailed(false);
       try {
-        const res = await fetch(`/recruitment/api/contracts/${encodeURIComponent(applicationId)}/attachment-people?q=${encodeURIComponent(query)}`,
+        const res = await fetch(`${endpoint}/attachment-people?q=${encodeURIComponent(query)}`,
           { cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error();
         const result = await res.json();
@@ -154,7 +170,7 @@ function PersonSelect({ label, rows, value, exclude, disabled, onChange }: {
       }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [applicationId, query]);
+  }, [endpoint, query]);
   return (
     <div className="min-w-0">
       <div className="mb-1 flex justify-between gap-2">
@@ -178,6 +194,8 @@ function PersonSelect({ label, rows, value, exclude, disabled, onChange }: {
 }
 
 export function SelectContractSignerModal({
+  employeeMaster = false,
+  contractNumber,
   contractId,
   contractIds,
   autoExport = false,
@@ -193,7 +211,11 @@ export function SelectContractSignerModal({
     [contractId, contractIds],
   );
   const isBatch = ids.length > 1;
+  const [extraForms, setExtraForms] = useState<Record<string, any>>({});
+  const [editingExtra, setEditingExtra] = useState<string>();
+  const available = (definition: typeof EMPLOYMENT_ATTACHMENT_REGISTRY[number]) => definition.available || (employeeMaster && contract119Extras.includes(definition.key));
   const [rows, setRows] = useState<SignerState[]>([]);
+  const canSelectInternalAuthority = rows.length > 0 && rows.every((row) => /^P?(?:7|8|9|10)$/i.test(row.employeeLevel || ""));
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string>();
@@ -221,12 +243,14 @@ export function SelectContractSignerModal({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    Promise.all(ids.map(readSignerState))
+    Promise.all(ids.map(id => readSignerState(id, employeeMaster)))
       .then((loaded) => {
         if (cancelled) return;
         setError(undefined);
         setReport(undefined);
         setAttachmentKeys([]);
+        setExtraForms({});
+        setEditingExtra(undefined);
         setOrientationDate(todayInBangkok());
         setOrientationLocation("");
         setBusinessRate("");
@@ -260,7 +284,7 @@ export function SelectContractSignerModal({
     return () => {
       cancelled = true;
     };
-  }, [employerSignatureType, ids, open, signerId]);
+  }, [employerSignatureType, ids, open, signerId, employeeMaster]);
 
   const updateRow = useCallback(
     (applicationId: string, patch: Partial<SignerState>) => {
@@ -298,6 +322,9 @@ export function SelectContractSignerModal({
       message.warning(details.error);
       return;
     }
+    if (employeeMaster && attachmentKeys.some(key => ["internal_management_authority", "asset_uniform_receipt", "income_certificate"].includes(key) && !extraForms[key])) {
+      message.warning("กรุณากรอกแบบฟอร์มเอกสารแนบที่เลือกให้ครบ"); return;
+    }
     lock.current = true;
     setExporting(true);
     setReport(undefined);
@@ -310,7 +337,7 @@ export function SelectContractSignerModal({
       const response = await fetch(
         isBatch
           ? "/recruitment/api/contracts/export"
-          : `/recruitment/api/contracts/${encodeURIComponent(contractId)}/export`,
+          : `${rows[0].endpoint}/export`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -319,6 +346,7 @@ export function SelectContractSignerModal({
               ? { applicationIds: ids, assignments, attachmentKeys, attachmentOptions: details.options }
               : {
                   signerId: assignments[0]?.signerId,
+                  ...(employeeMaster ? { contractNumber, extraForms } : {}),
                   employerSignatureType: assignments[0]?.employerSignatureType,
                   attachmentKeys,
                   attachmentOptions: details.options,
@@ -400,9 +428,33 @@ export function SelectContractSignerModal({
   void autoExport;
 
   return (
+    <>
+    {employeeMaster && editingExtra === "internal_management_authority" && <div className="fixed inset-0 z-[1200]">
+      <InternalAuthorityForm employee={{ id: contractId, first_name_th: rows[0]?.employeeName }}
+        initial={extraForms[editingExtra]} onBack={() => setEditingExtra(undefined)} onClose={() => setEditingExtra(undefined)}
+        onSelect={(form: any) => { setExtraForms(old => ({ ...old, internal_management_authority: form })); setEditingExtra(undefined); }} />
+    </div>}
+    {employeeMaster && editingExtra === "asset_uniform_receipt" && <div className="fixed inset-0 z-[1200] overflow-auto bg-white">
+      <Button onClick={() => setEditingExtra(undefined)}>กลับไปเลือกเอกสารแนบ</Button>
+      <AssetReturnForm fixedEmployeeId={contractId} initial={extraForms[editingExtra]}
+        onSelect={form => { setExtraForms(old => ({ ...old, asset_uniform_receipt: form })); setEditingExtra(undefined); }} />
+    </div>}
+    {employeeMaster && editingExtra === "income_certificate" && <div className="fixed inset-0 z-[1200] overflow-auto bg-white p-4 sm:p-8">
+      <div className="mx-auto max-w-5xl rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b p-4">
+          <h2 className="text-lg font-bold">หนังสือรับรองรายได้ / แบบฟอร์มรับรองเงินเดือน</h2>
+          <Button onClick={() => setEditingExtra(undefined)}>กลับไปเลือกเอกสารแนบ</Button>
+        </div>
+        <div className="p-4">
+          <IncomeCertificateForm fixedEmployeeId={contractId} apiBase="/api/admin/employee-forms/income-certificate"
+            initial={extraForms.income_certificate}
+            onSelect={(form) => { setExtraForms(old => ({ ...old, income_certificate: form })); setEditingExtra(undefined); }} />
+        </div>
+      </div>
+    </div>}
     <Modal
       title={saveOnly ? "อัปเดตผู้ลงนาม" : `Export สัญญาจ้าง (${ids.length} คน)`}
-      open={open}
+      open={open && !editingExtra}
       onCancel={close}
       closable={!exporting}
       mask={{ closable: !exporting }}
@@ -489,8 +541,13 @@ export function SelectContractSignerModal({
                   <Checkbox
                     key={definition.key}
                     checked={attachmentKeys.includes(definition.key)}
-                    disabled={!definition.available || exporting}
+                    disabled={!available(definition) || exporting ||
+                      (employeeMaster && definition.key === "internal_management_authority" && !canSelectInternalAuthority)}
                     onChange={(event) => {
+                      if (employeeMaster && definition.key === "internal_management_authority" && !canSelectInternalAuthority) {
+                        setError("แบบฟอร์มแจ้งอำนาจในการบริหารงานภายในใช้ได้เฉพาะพนักงานระดับ P7–P10");
+                        return;
+                      }
                       if (!event.target.checked && definition.key === "driving_accident") setBriefedBy(undefined);
                       if (!event.target.checked && definition.key === "restaurant_staff_trip") {
                         setOne(undefined);
@@ -501,11 +558,18 @@ export function SelectContractSignerModal({
                         : current.filter((key) => key !== definition.key));
                     }}
                   >
-                    <span>{definition.labelTh}</span>
-                    {!definition.available ? <span className="ml-1 text-xs text-slate-400">(ยังไม่มี template)</span> : null}
+                    <span>{definition.labelTh}{employeeMaster && definition.key === "resignation_form" ? " (แนบแบบฟอร์มเปล่า)" : ""}
+                      {employeeMaster && definition.key === "internal_management_authority" && !canSelectInternalAuthority ? " (ใช้ได้เฉพาะ P7–P10)" : ""}</span>
+                    {!available(definition) ? <span className="ml-1 text-xs text-slate-400">(ยังไม่มี template)</span> : null}
                   </Checkbox>
                 ))}
               </div>
+              {employeeMaster && attachmentKeys.filter(key => ["internal_management_authority", "asset_uniform_receipt", "income_certificate"].includes(key) && Boolean(getEmploymentAttachmentDefinition(key)?.additional) === additional).map(key => (
+                <div key={key} className="mt-2 flex items-center justify-between gap-2 rounded border p-3">
+                  <span>{getEmploymentAttachmentDefinition(key)?.labelTh} · {extraForms[key] ? "กรอกข้อมูลแล้ว" : "รอกรอกข้อมูล"}{key === "internal_management_authority" ? " (P7–P10)" : ""}</span>
+                  <Button disabled={exporting} onClick={() => setEditingExtra(key)}>กรอก / แก้ไขข้อมูล</Button>
+                </div>
+              ))}
               {!additional && attachmentKeys.includes("business_agreement_letter") && (
                 <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3">
                   <label htmlFor="contract-rate" className="mb-1 block">อัตราค่าตอบแทนตามข้อตกลงทางธุรกิจ (บาท/เดือน) *</label>
@@ -513,17 +577,17 @@ export function SelectContractSignerModal({
                     value={businessRate} disabled={exporting} onChange={e => setBusinessRate(e.target.value)} />
                 </div>
               )}
-              {additional && driving && (
+              {!additional && driving && (
                 <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3">
                   <PersonSelect label="หัวหน้าแผนก / ผู้ชี้แจง (เอกสารขับรถ)" rows={rows}
                     value={briefedBy} disabled={exporting} onChange={setBriefedBy} />
                 </div>
               )}
-              {additional && tip && (
-                <div className="mt-3 grid gap-3 rounded border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
-                  <PersonSelect label="พยานคนที่ 1 (เงินทิป)" rows={rows} value={one}
+              {!additional && tip && (
+                <div className="mt-3 grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
+                  <PersonSelect label="พยานคนที่ 1 (ผู้จัดการฝ่ายทรัพยากรบุคคล)" rows={rows} value={one}
                     exclude={two?.value} disabled={exporting} onChange={setOne} />
-                  <PersonSelect label="พยานคนที่ 2 (เงินทิป)" rows={rows} value={two}
+                  <PersonSelect label="พยานคนที่ 2 (กรรมการ / รองประธาน / กรรมการผู้จัดการ)" rows={rows} value={two}
                     exclude={one?.value} disabled={exporting} onChange={setTwo} />
                 </div>
               )}
@@ -546,5 +610,6 @@ export function SelectContractSignerModal({
         </>
       ) : null}
     </Modal>
+    </>
   );
 }

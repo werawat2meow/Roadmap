@@ -31,12 +31,12 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
   },
   {
     key: "work_permit_deposit_letter",
-    labelTh: "หนังสือเงินประกันใบอนุญาตทำงาน",
-    labelEn: "Work Permit Deposit Letter",
-    templateFile: null,
+    labelTh: "หนังสือแนบท้ายเงินประกันใบอนุญาตทำงานต่างชาติ",
+    labelEn: "Foreign Worker Permit Deposit Addendum",
+    templateFile: "WP.pdf",
     available: false,
     renderer: "work_permit_deposit_letter",
-    limitation: "ยังไม่มี PDF template",
+    limitation: "ใช้ตัวสร้าง foreign_work_permit ผ่าน Export สัญญา 119 วัน",
   },
   {
     key: "special_compensation_letter",
@@ -75,17 +75,7 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
     renderer: "asset_uniform_receipt",
   },
   {
-    key: "foreign_work_permit",
-    additional: true,
-    labelTh: "หนังสือแนบท้ายใบอนุญาตทำงานต่างชาติ",
-    labelEn: "Foreign Worker Permit Addendum",
-    templateFile: null,
-    available: false,
-    renderer: "foreign_work_permit",
-  },
-  {
     key: "driving_accident",
-    additional: true,
     labelTh: "หนังสือแนบท้ายอุบัติเหตุในการขับรถ",
     labelEn: "Driving Accident Addendum",
     templateFile: "Driver_Conduct_Template.pdf",
@@ -94,7 +84,6 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
   },
   {
     key: "restaurant_staff_trip",
-    additional: true,
     labelTh: "หนังสือแบบฟอร์ม ทริปพนักงาน ร้านอาหาร",
     labelEn: "Tip Management Consent",
     templateFile: "Tip_Consent_Template.pdf",
@@ -103,6 +92,7 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
   },
   {
     key: "income_certificate",
+    additional: true,
     labelTh: "หนังสือรับรองรายได้",
     labelEn: "Income Certificate",
     templateFile: "Income_Certificate_Template.pdf",
@@ -111,6 +101,7 @@ export const EMPLOYMENT_ATTACHMENT_REGISTRY: readonly EmploymentAttachmentDefini
   },
   {
     key: "resignation_form",
+    additional: true,
     labelTh: "แบบฟอร์มใบลาออก",
     labelEn: "Resignation Form",
     templateFile: "Resignation_Form.pdf",

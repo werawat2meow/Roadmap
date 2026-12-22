@@ -3,7 +3,7 @@ import { type PDFDocument } from "pdf-lib";
 import { drawCellText, formatPdfMoney, VALUE_PADDING } from "./pdfCells";
 import { replaceTemplateRuns } from "./templateText";
 
-import { copyAllPages, drawAttachmentText, embedAttachmentFont, formatDocumentDate, loadTemplate, splitDocumentDate, value } from "./pdfHelpers";
+import { copyAllPages, drawAttachmentText, embedAttachmentFont, formatDocumentDate, loadTemplate, value } from "./pdfHelpers";
 import type { EmploymentAttachmentInput, RenderedEmploymentAttachment } from "./types";
 
 export async function renderBusinessAgreementLetter(
@@ -59,16 +59,12 @@ export async function renderBusinessAgreementLetter(
 
   if (second) {
     // The two printed signature blocks are 255 pt apart.
-    const [day, month, year] = splitDocumentDate(input.contractDate);
     for (const [offset, name] of [[0, input.signerName], [255, input.employeeNameTh]] as const) {
       const content = value(name).replace(/\s+/g, " ");
       if (content) {
         const size = Math.min(7.5, 74 / font.widthOfTextAtSize(content, 1));
         drawAttachmentText(second, font, content, 133 + offset, 476, size, 74, "center");
       }
-      drawAttachmentText(second, font, day, 159.7 + offset, 435, 6.5, 11, "center");
-      drawAttachmentText(second, font, month, 176.3 + offset, 435, 6.5, 11, "center");
-      drawAttachmentText(second, font, year, 192.5 + offset, 435, 6.5, 16, "center");
     }
   }
 

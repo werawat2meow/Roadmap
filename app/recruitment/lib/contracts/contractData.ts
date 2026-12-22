@@ -551,7 +551,10 @@ export async function getContractSigners(
   contractId: string
 ): Promise<ContractSigner[]> {
   await getApprovedContractScope(contractId);
+  return getActiveContractSigners();
+}
 
+export async function getActiveContractSigners(): Promise<ContractSigner[]> {
   const { data: signerRows, error: signerError } = await supabaseAdmin
     .from("recruit_contract_signatories")
     .select("id, emp_name_th, emp_name_en, position_id, status")

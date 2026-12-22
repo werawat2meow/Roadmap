@@ -62,7 +62,7 @@ export type ResignationEmployeeData = {
   nickname: string;
   position: string;
   level: string;
-  branchCode: string;
+  companyName: string;
   department: string;
   divisionUnit: string;
   startDate: string;

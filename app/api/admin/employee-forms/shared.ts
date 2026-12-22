@@ -12,7 +12,7 @@ export async function authorizeEmployeeForms() {
 export type AdminGuard = NonNullable<Awaited<ReturnType<typeof authorizeEmployeeForms>>>;
 
 export async function getScopedEmployee(employeeId: string, guard: AdminGuard) {
-  const query = supabaseAdmin.from("employees").select("id,employee_code,first_name_th,middle_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nick_name,citizen_id,passport_no,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,start_work_date,hire_date,status,employee_photo_path,employee_photo_url,employee_statuses(status_code,status_name),positions(position_name),position_levels(level_code),departments(department_name),divisions(division_name),units(unit_name),companies(company_code,company_name_en,company_name_th,address,subdistrict,district,province,postcode,tax_id,phone,email,logo_path,logo_url)").eq("id", employeeId).eq("is_deleted", false);
+  const query = supabaseAdmin.from("employees").select("id,employee_code,contract_number,first_name_th,middle_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nick_name,citizen_id,passport_no,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,start_work_date,hire_date,status,employee_photo_path,employee_photo_url,employee_statuses(status_code,status_name),positions(position_name),position_levels(level_code),departments(department_name),divisions(division_name),units(unit_name),companies(company_code,company_name_en,company_name_th,address,subdistrict,district,province,postcode,tax_id,phone,email,logo_path,logo_url)").eq("id", employeeId).eq("is_deleted", false);
   const { data, error } = await guard.applyEmployeeScope(query).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -50,6 +50,7 @@ export function buildAttachmentInput(employee: any, company: any, extras: Partia
     companyTaxId: company?.tax_id || "",
     companyPhone: company?.phone || "",
     startDate: employee.start_work_date || employee.hire_date || "",
+    contractNo: employee.contract_number?.trim() || undefined,
     contractDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }),
     ...extras,
   };

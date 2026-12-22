@@ -226,14 +226,16 @@ export function SelectContractSignerModal({
   const [attachmentKeys, setAttachmentKeys] = useState<EmploymentAttachmentKey[]>([]);
   const [orientationDate, setOrientationDate] = useState(todayInBangkok);
   const [orientationLocation, setOrientationLocation] = useState("");
-  const [businessRate, setBusinessRate] = useState("");
+  const [business, setBusiness] = useState<{ businessDate: string; businessRate: string }>();
+  const [draft, setDraft] = useState<typeof business>();
+  const draftError = draft && parseAttachmentOptions(["business_agreement_letter"], draft).error;
   const [briefedBy, setBriefedBy] = useState<Person>();
   const [one, setOne] = useState<Person>();
   const [two, setTwo] = useState<Person>();
   const driving = attachmentKeys.includes("driving_accident");
   const tip = attachmentKeys.includes("restaurant_staff_trip");
   const details = parseAttachmentOptions(attachmentKeys, {
-    orientationDate, orientationLocation, businessRate,
+    orientationDate, orientationLocation, ...business,
     briefedById: briefedBy?.value, briefedByName: briefedBy?.manual ? briefedBy.label : undefined,
     witnessOneId: one?.value, witnessOneName: one?.manual ? one.label : undefined,
     witnessTwoId: two?.value, witnessTwoName: two?.manual ? two.label : undefined,
@@ -253,7 +255,8 @@ export function SelectContractSignerModal({
         setEditingExtra(undefined);
         setOrientationDate(todayInBangkok());
         setOrientationLocation("");
-        setBusinessRate("");
+        setBusiness(undefined);
+        setDraft(undefined);
         setBriefedBy(undefined);
         setOne(undefined);
         setTwo(undefined);
@@ -453,8 +456,30 @@ export function SelectContractSignerModal({
       </div>
     </div>}
     <Modal
+      title="หนังสือข้อตกลงทางธุรกิจ"
+      open={open && !!draft}
+      onCancel={() => setDraft(undefined)}
+      okText="ใช้ข้อมูลนี้แนบสัญญา" cancelText="ยกเลิก"
+      okButtonProps={{ disabled: !!draftError }}
+      onOk={() => {
+        if (!draft || draftError) return;
+        setBusiness(draft);
+        setAttachmentKeys(keys => keys.includes("business_agreement_letter") ? keys : [...keys, "business_agreement_letter"]);
+        setDraft(undefined);
+      }}
+    >
+      <p className="mb-3">ใช้เลขสัญญาจ้างเดียวกับสัญญาหลักของพนักงานแต่ละคน</p>
+      <label htmlFor="agreement-date">วันที่ทำข้อตกลง *</label>
+      <Input id="agreement-date" type="date" className="mb-3" value={draft?.businessDate}
+        onChange={event => draft && setDraft({ ...draft, businessDate: event.target.value })} />
+      <label htmlFor="contract-rate">อัตราค่าตอบแทน (บาท/เดือน) *</label>
+      <Input id="contract-rate" inputMode="decimal" placeholder="เช่น 2,000.00" value={draft?.businessRate}
+        onChange={event => draft && setDraft({ ...draft, businessRate: event.target.value })} />
+      {draftError && <p className="mt-2 text-red-600">{draftError}</p>}
+    </Modal>
+    <Modal
       title={saveOnly ? "อัปเดตผู้ลงนาม" : `Export สัญญาจ้าง (${ids.length} คน)`}
-      open={open && !editingExtra}
+      open={open && !editingExtra && !draft}
       onCancel={close}
       closable={!exporting}
       mask={{ closable: !exporting }}
@@ -548,6 +573,13 @@ export function SelectContractSignerModal({
                         setError("แบบฟอร์มแจ้งอำนาจในการบริหารงานภายในใช้ได้เฉพาะพนักงานระดับ P7–P10");
                         return;
                       }
+                      if (definition.key === "business_agreement_letter") {
+                        if (event.target.checked) {
+                          setDraft({ businessDate: todayInBangkok(), businessRate: "" });
+                          return;
+                        }
+                        setBusiness(undefined);
+                      }
                       if (!event.target.checked && definition.key === "driving_accident") setBriefedBy(undefined);
                       if (!event.target.checked && definition.key === "restaurant_staff_trip") {
                         setOne(undefined);
@@ -570,11 +602,10 @@ export function SelectContractSignerModal({
                   <Button disabled={exporting} onClick={() => setEditingExtra(key)}>กรอก / แก้ไขข้อมูล</Button>
                 </div>
               ))}
-              {!additional && attachmentKeys.includes("business_agreement_letter") && (
-                <div className="mt-3 rounded border border-slate-200 bg-slate-50 p-3">
-                  <label htmlFor="contract-rate" className="mb-1 block">อัตราค่าตอบแทนตามข้อตกลงทางธุรกิจ (บาท/เดือน) *</label>
-                  <Input id="contract-rate" required inputMode="decimal" placeholder="เช่น 2,000.00"
-                    value={businessRate} disabled={exporting} onChange={e => setBusinessRate(e.target.value)} />
+              {!additional && business && (
+                <div className="mt-3 flex items-center justify-between gap-2 rounded border p-3">
+                  <span>หนังสือข้อตกลงทางธุรกิจ · {business.businessDate.split("-").reverse().join("/")} · {business.businessRate} บาท/เดือน</span>
+                  <Button disabled={exporting} onClick={() => setDraft(business)}>แก้ไขข้อมูล</Button>
                 </div>
               )}
               {!additional && driving && (

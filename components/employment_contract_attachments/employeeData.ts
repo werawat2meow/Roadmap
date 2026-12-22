@@ -41,9 +41,10 @@ export async function getEmployeeDocumentData(employeeId: string) {
        branch:branches(branch_code),department:departments(department_name),division:divisions(division_name),unit:units(unit_name),position:positions(position_name),level:position_levels(level_code)`,
     )
     .eq("id", employeeId)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<EmployeeDocumentData, { merge: false }>();
   if (error) throw error;
-  return (data as unknown as EmployeeDocumentData | null) ?? null;
+  return data ?? null;
 }
 
 export async function getCurrentEmployeeCompensation(employeeId: string) {

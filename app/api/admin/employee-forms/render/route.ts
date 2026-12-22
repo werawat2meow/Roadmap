@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { personChoice, samePersonName } from "@/components/employment_contract_attachments/personChoice";
+import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { renderInternalManagementAuthority } from "@/components/employment_contract_attachments/internal_management_authority";
 import { renderOrientationAcknowledgement } from "@/components/employment_contract_attachments/orientation_acknowledgement";
@@ -64,11 +66,19 @@ export async function POST(request: Request) {
     const record = await getEmployeeWithCompensation(employeeId, guard);
     if (!record) return NextResponse.json({ error: "ไม่พบพนักงานหรือไม่มีสิทธิ์เข้าถึง" }, { status: 404 });
 
+    async function resolvePerson(id: unknown, name: unknown) {
+      const choice = personChoice(id, name);
+      if (!choice || choice.id === employeeId) return null;
+      if (choice.id) return getPerson(choice.id, guard);
+      if (!choice.name || samePersonName(choice.name, employeeName(record.employee))) return null;
+      return { name: choice.name, position: "", department: "", level: "" };
+    }
+
     if (kind === "internal_management_authority") {
       const form = body as AuthorityForm;
       if (!validForm(form)) return NextResponse.json({ error: "กรุณากรอกวันที่ ผู้อนุมัติ สิทธิ์ และขอบเขตให้ครบถ้วน" }, { status: 400 });
       if (!canDelegate(record.employee.position_levels?.level_code)) return NextResponse.json({ error: "ออกเอกสารได้เฉพาะพนักงาน P7–P10" }, { status: 422 });
-      const approver = await getPerson(form.approverId, guard);
+      const approver = await resolvePerson(form.approverId, form.approverName);
       if (!approver?.name) return NextResponse.json({ error: "ไม่พบผู้อนุมัติ" }, { status: 404 });
       const employee = await getPerson(employeeId, guard);
       if (!employee?.name) return NextResponse.json({ error: "ไม่พบข้อมูลพนักงาน" }, { status: 404 });
@@ -87,15 +97,18 @@ export async function POST(request: Request) {
       if (rate === null || rate === undefined) return NextResponse.json({ error: "กรุณาระบุอัตราค่าตอบแทนเป็นตัวเลขตั้งแต่ 0 ขึ้นไป" }, { status: 400 });
       result = await renderBusinessAgreementLetter({ ...inputBase, businessRate: rate, businessRateWords: `${numberToThaiBahtText(rate)} / ${numberToEnglishBahtText(rate)}` });
     } else if (kind === "driving_accident") {
-      const person = await getPerson(String(body.briefedById || ""), guard);
+      const person = await resolvePerson(body.briefedById, body.briefedByName);
       if (!person?.name) return NextResponse.json({ error: "กรุณาเลือกหัวหน้าแผนกหรือผู้ชี้แจง" }, { status: 400 });
       result = await renderDrivingAccident({ ...inputBase, briefedByName: person.name, briefedByPosition: person.position });
     } else if (kind === "tip_consent") {
-      const ids = [String(body.witnessOneId || ""), String(body.witnessTwoId || "")];
-      if (!ids[0] || !ids[1] || ids[0] === ids[1] || ids.includes(employeeId)) return NextResponse.json({ error: "กรุณาเลือกพยาน 2 คนที่ไม่ซ้ำกันและไม่ใช่พนักงานเจ้าของเอกสาร" }, { status: 400 });
-      const witnesses = await Promise.all(ids.map(id => getPerson(id, guard)));
-      if (witnesses.some(item => !item?.name)) return NextResponse.json({ error: "ไม่พบข้อมูลพยาน" }, { status: 404 });
-      result = await renderTipConsent({ ...inputBase, witnessOneName: witnesses[0]!.name, witnessTwoName: witnesses[1]!.name });
+      const [one, two] = await Promise.all([
+        resolvePerson(body.witnessOneId, body.witnessOneName),
+        resolvePerson(body.witnessTwoId, body.witnessTwoName),
+      ]);
+      if (!one?.name || !two?.name || samePersonName(one.name, two.name)) {
+        return NextResponse.json({ error: "กรุณาระบุพยาน 2 คนที่ไม่ซ้ำกันและไม่ใช่เจ้าของเอกสาร" }, { status: 400 });
+      }
+      result = await renderTipConsent({ ...inputBase, witnessOneName: one.name, witnessTwoName: two.name });
     } else {
       return NextResponse.json({ error: "ไม่รองรับเอกสารประเภทนี้" }, { status: 400 });
     }

@@ -60,8 +60,10 @@ const initial = {
   resignation_reason: "",
   create_user_account: false,
   first_name_th: "",
+  middle_name_th: "",
   last_name_th: "",
   first_name_en: "",
+  middle_name_en: "",
   last_name_en: "",
   nickname_th: "",
   title_id: "",
@@ -72,6 +74,7 @@ const initial = {
   passport_no: "",
   mobile_phone: "",
   home_phone: "",
+  work_phone: "",
   current_address_no: "",
   current_moo: "",
   current_soi: "",
@@ -99,7 +102,20 @@ const initial = {
   employee_photo_path: "",
 };
 
-export function EmployeeForm({ employeeId }: { employeeId?: string }) {
+type ContractControls = {
+  header: React.ReactNode;
+  disabled: boolean;
+  changed: boolean;
+  pendingNumber: boolean;
+  proceed: (exporting: boolean) => Promise<void>;
+};
+
+export function EmployeeForm({ employeeId, contractExport }: { employeeId?: string; contractExport?: ContractControls }) {
+  const [loaded, setLoaded] = useState(false);
+  const [saved, setSaved] = useState("");
+  const original = useRef("");
+  const originalPay = useRef("");
+  const contractMode = Boolean(contractExport);
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [legacyCodes, setLegacyCodes] = useState<string[]>([""]);
@@ -124,6 +140,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     let active = true;
     Promise.all([
       ...Object.entries(paths).map(async ([key, path]) => {
+        if (contractMode && key === "banks") return [key, []] as const;
         const scoped = ["titles", "genders"].includes(key)
           ? ""
           : "&scope_context=ems.employees";
@@ -177,8 +194,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
         );
         if (employeeId) {
           const data = entries[entries.length - 1] as Item;
-          setForm(
-            Object.fromEntries(
+          const employeeForm = Object.fromEntries(
               Object.keys(initial).map((key) => [
                 key,
                 key === "start_work_date"
@@ -189,15 +205,18 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                     ? String(data.employee?.base_salary ?? "")
                     : (data.employee?.[key] ?? ""),
               ]),
-            ) as typeof initial,
-          );
-          setLegacyCodes(data.legacy_codes?.length ? data.legacy_codes : [""]);
-          setCompensationComponents(
-            (data.compensation_components || []).map((item: Item) => ({
+            ) as typeof initial;
+          const codes = data.legacy_codes?.length ? data.legacy_codes : [""];
+          const pay = (data.compensation_components || []).map((item: Item) => ({
               salary_component_id: String(item.salary_component_id || ""),
               amount: String(item.amount ?? ""),
-            })),
-          );
+            }));
+          setForm(employeeForm);
+          setLegacyCodes(codes);
+          setCompensationComponents(pay);
+          original.current = JSON.stringify([employeeForm, codes, pay]);
+          originalPay.current = JSON.stringify([employeeForm.base_salary, pay]);
+          setLoaded(true);
           originalEmployeeCode.current = String(
             data.employee?.employee_code ?? "",
           );
@@ -214,7 +233,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     return () => {
       active = false;
     };
-  }, [employeeId]);
+  }, [employeeId, contractMode]);
 
   const departments = lists.departments || [];
   const divisions = lists.divisions || [];
@@ -287,11 +306,30 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
     }
   }
 
+  const snapshot = contractExport ? JSON.stringify([form, legacyCodes, compensationComponents]) : "";
+  const changed = snapshot !== original.current;
+  const dirty = changed || contractExport?.changed;
+  const paySnapshot = JSON.stringify([form.base_salary, compensationComponents]);
+  const submitPay = !contractMode || originalPay.current !== paySnapshot;
   async function save(event: FormEvent) {
     event.preventDefault();
+    const exporting = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "export";
+    if (contractExport) {
+      if (!loaded || saving || uploading || contractExport.disabled) return;
+      if (dirty && !window.confirm("การบันทึกจะอัปเดตข้อมูลที่แก้ไขใน Data Center และมีผลกับระบบอื่นที่ใช้ข้อมูลนี้" +
+        (exporting ? " ข้อมูลพนักงานจะบันทึกก่อนเปิดหน้าต่าง Export ส่วนเลขสัญญาจะบันทึกเมื่อยืนยัน Export" : "") +
+        " ยืนยันหรือไม่?")) return;
+      setSaved("");
+    }
     setError("");
     setSaving(true);
+    let employeeSaved = false;
     try {
+      if (contractExport && !changed) {
+        await contractExport.proceed(exporting);
+        if (!exporting) setSaved(snapshot);
+        return;
+      }
       const response = await fetch(
         employeeId
           ? `/api/admin/employees/simple/${encodeURIComponent(employeeId)}`
@@ -302,11 +340,16 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
           body: JSON.stringify({
             ...form,
             work_branch_id: form.work_branch_id || form.branch_id,
+            ...(contractMode ? { contract_119: true, employee_code: undefined } : {}),
+            middle_name_th: contractMode ? form.middle_name_th : undefined,
+            middle_name_en: contractMode ? form.middle_name_en : undefined,
+            work_phone: contractMode ? form.work_phone : undefined,
+            base_salary: submitPay ? form.base_salary : undefined,
             create_user_account: createUserAccount,
-            legacy_codes: legacyCodes
+            legacy_codes: contractMode ? undefined : legacyCodes
               .map((value) => value.trim())
               .filter(Boolean),
-            compensation_components: compensationComponents
+            compensation_components: !submitPay ? undefined : compensationComponents
               .filter((item) => item.salary_component_id && item.amount !== "")
               .map((item) => ({
                 salary_component_id: item.salary_component_id,
@@ -318,6 +361,14 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
       const json = await response.json();
       if (!response.ok || !json.success)
         throw new Error(json.error || "บันทึกไม่สำเร็จ");
+      if (contractExport) {
+        original.current = snapshot;
+        originalPay.current = paySnapshot;
+        employeeSaved = true;
+        await contractExport.proceed(exporting);
+        setSaved(snapshot);
+        return;
+      }
       if (json.data?.initial_login) {
         setInitialLogin(json.data.initial_login);
         return;
@@ -325,7 +376,8 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
       router.push("/admin/employees/list");
       router.refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ");
+      setError((employeeSaved ? "บันทึกข้อมูลพนักงานแล้ว แต่ยังไม่ได้บันทึกเลขสัญญา · " : "") +
+        (reason instanceof Error ? reason.message : "บันทึกไม่สำเร็จ"));
     } finally {
       setSaving(false);
     }
@@ -472,10 +524,10 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
           </span>
           <div>
             <h1 className="text-2xl font-bold">
-              {employeeId ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงาน"}
+              {contractExport ? "สัญญาจ้าง 119 วัน" : employeeId ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงาน"}
             </h1>
             <p className="text-sm text-slate-500">
-              กรอกข้อมูลที่จำเป็นในหน้าเดียว
+              {contractExport ? "ตรวจสอบข้อมูลพนักงาน แล้วกด Export PDF เพื่อเลือกผู้ลงนามและเอกสารแนบ" : "กรอกข้อมูลที่จำเป็นในหน้าเดียว"}
             </p>
           </div>
         </div>
@@ -490,7 +542,8 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
         {loading ? (
           <p className="rounded-2xl bg-white p-8">กำลังโหลดข้อมูล...</p>
         ) : (
-          <form onSubmit={save} className="space-y-5">
+          <form onSubmit={save} noValidate={!!contractExport && !changed} className="space-y-5">
+            {contractExport?.header}
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="mb-5 text-lg font-bold">รหัสและรูปพนักงาน</h2>
               <div className="grid gap-5 md:grid-cols-[1fr_2fr]">
@@ -524,9 +577,9 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                     "employee_code",
                     !createUserAccount,
                     "text",
-                    createUserAccount,
+                    contractMode || createUserAccount,
                   )}
-                  {!hasUserAccount && (
+                  {!contractExport && !hasUserAccount && (
                     <label className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-slate-900">
                       <input
                         type="checkbox"
@@ -576,7 +629,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                       สร้างรหัสเข้าใช้งานระบบให้พนักงาน
                     </label>
                   )}
-                  <div>
+                  {!contractMode && <div>
                     <p className="mb-2 text-sm font-semibold">
                       รหัสพนักงานเก่า (เพิ่มได้หลายรหัส)
                     </p>
@@ -620,7 +673,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                     >
                       <Plus size={17} /> เพิ่มรหัสเก่า
                     </button>
-                  </div>
+                  </div>}
                   <fieldset className="mt-4 rounded-xl border border-slate-200 p-4">
                     <legend className="px-1 text-sm font-semibold text-slate-900">
                       สถานะพนักงาน <span className="text-red-500">*</span>
@@ -741,8 +794,10 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                   },
                 )}
                 {input("ชื่อภาษาไทย", "first_name_th", true)}
+                {contractMode && input("ชื่อกลางภาษาไทย", "middle_name_th")}
                 {input("นามสกุลภาษาไทย", "last_name_th", true)}
                 {input("ชื่อภาษาอังกฤษ", "first_name_en")}
+                {contractMode && input("ชื่อกลางภาษาอังกฤษ", "middle_name_en")}
                 {input("นามสกุลภาษาอังกฤษ", "last_name_en")}
                 {input("ชื่อเล่น", "nickname_th")}
                 {select(
@@ -778,6 +833,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                 {input("เลขพาสปอร์ต", "passport_no")}
                 {input("เบอร์โทรศัพท์มือถือ", "mobile_phone", false, "tel")}
                 {input("เบอร์โทรศัพท์บ้าน", "home_phone", false, "tel")}
+                {contractMode && input("เบอร์โทรศัพท์ที่ทำงาน", "work_phone", false, "tel")}
                 <label className="block text-sm font-semibold text-slate-900">
                   เงินเดือน (บาท/เดือน)
                   <input
@@ -1042,7 +1098,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                 )}
               </div>
             </section>
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {!contractExport && <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h2 className="mb-5 text-lg font-bold">บัญชีรับเงินเดือน</h2>
               <div className="grid gap-5 md:grid-cols-2">
                 {select("ธนาคาร", "bank_id", banks, "bank_name_th")}
@@ -1069,7 +1125,7 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                   />
                 </label>
               </div>
-            </section>
+            </section>}
             {initialLogin && (
               <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
                 <h2 className="font-bold">สร้างบัญชีเข้าใช้งานสำเร็จ</h2>
@@ -1093,7 +1149,12 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
               </div>
             )}
             {!initialLogin && (
-              <div className="flex flex-wrap justify-end gap-3 pb-8">
+              <div className={contractMode ? "sticky bottom-0 z-20 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" : "flex flex-wrap justify-end gap-3 pb-8"}>
+                {contractExport && <div role="status" className={`mr-auto text-sm ${error ? "text-red-700" : "text-slate-600"}`}>
+                  {error || (contractExport.pendingNumber ? "เลขฉบับใหม่จะออกเมื่อยืนยัน Export" :
+                    dirty ? "การบันทึกจะอัปเดตข้อมูลใน Data Center" :
+                    saved === snapshot ? "บันทึกข้อมูลแล้ว" : "เลือกผู้ลงนามและเอกสารแนบได้ที่ Export PDF")}
+                </div>}
                 <button
                   type="button"
                   onClick={() => router.push("/admin/employees/list")}
@@ -1103,16 +1164,21 @@ export function EmployeeForm({ employeeId }: { employeeId?: string }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={saving || uploading}
+                  disabled={saving || uploading || (!!contractExport && (!loaded || contractExport.disabled))}
                   className="flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-green-500 px-8 font-bold text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save size={18} />{" "}
                   {saving
                     ? "กำลังบันทึก..."
-                    : employeeId
+                    : contractExport ? "บันทึกข้อมูล" : employeeId
                       ? "บันทึกการแก้ไข"
                       : "บันทึกพนักงาน"}
                 </button>
+                {contractExport && <button type="submit" value="export"
+                  disabled={saving || uploading || !loaded || contractExport.disabled}
+                  className="h-12 rounded-xl bg-indigo-600 px-6 font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
+                  Export PDF
+                </button>}
               </div>
             )}
           </form>

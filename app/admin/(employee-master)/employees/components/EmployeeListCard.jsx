@@ -52,7 +52,7 @@ function LevelBadge({ code }) {
 
 const employeeForms = [
   {
-    key: "employment-contract",
+    key: "income_certificate",
     title: "แบบฟอร์มรับรองรายได้",
     description: "ออกแบบฟอร์มรับรองรายได้",
     icon: FileText,
@@ -141,7 +141,6 @@ const employeeForms = [
     description: "จัดทำสัญญาจ้างระยะเวลา 119 วัน",
     icon: FileText,
     tone: "from-indigo-500 to-violet-600",
-    comingSoon: true,
   },
   {
     key: "employment-contract-365",
@@ -186,6 +185,11 @@ export default function EmployeeListCard({
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   function openEmployeeForm(form) {
+    if (form.key === "employment-contract-119" && formEmployee?.id) {
+      const params = new URLSearchParams({ employeeId: formEmployee.id });
+      window.open(`/admin/employees/forms/contract-119?${params}`, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (form.key === "employment-clearance" && formEmployee?.id) {
       setClearanceOpen(true);
       return;

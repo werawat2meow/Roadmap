@@ -45,7 +45,9 @@ function AssetRowEditor({
   );
 }
 
-export default function AssetReturnFormPage() {
+export default function AssetReturnFormPage() { return <AssetReturnForm />; }
+
+export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedEmployeeId?: string; onSelect?: (form: any) => void; initial?: any }) {
   const [employee, setEmployee] = useState<any>(null);
   const employeeIdRef = useRef("");
   const [loading, setLoading] = useState(true);
@@ -65,7 +67,7 @@ export default function AssetReturnFormPage() {
   const modalSnapshotRef = useRef<any>(null);
 
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("employeeId") || "";
+    const id = fixedEmployeeId || new URLSearchParams(window.location.search).get("employeeId") || "";
     employeeIdRef.current = id;
     fetch(`/api/admin/employee-forms/asset-return?employeeId=${encodeURIComponent(id)}`, { cache: "no-store" })
       .then(async (response) => {
@@ -73,10 +75,12 @@ export default function AssetReturnFormPage() {
         if (!response.ok || !result.success) throw new Error(result.error || "โหลดข้อมูลไม่สำเร็จ");
         setEmployee(result.data);
         setReceiverName(result.data.full_name || "");
+        if (initial) restoreFormState(initial);
+        if (onSelect) setModalOpen(true);
       })
       .catch((reason) => setError(reason.message || "โหลดข้อมูลไม่สำเร็จ"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [fixedEmployeeId]);
 
   useEffect(() => () => {
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
@@ -124,6 +128,7 @@ export default function AssetReturnFormPage() {
   }
 
   async function createPdf() {
+    if (onSelect) { onSelect(currentFormState()); return; }
     setGenerating(true);
     setError("");
     try {
@@ -172,7 +177,7 @@ export default function AssetReturnFormPage() {
             <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3"><label className="text-sm font-semibold">จำนวนรายการค่าใช้จ่าย<input value={expenseItemCount} onChange={(event) => setExpenseItemCount(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ยอดเงิน<input value={expenseAmount} onChange={(event) => setExpenseAmount(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ลงชื่อผู้ตรวจสอบ<input value={inspectorName} onChange={(event) => setInspectorName(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label></div>
             <label className="block text-sm font-semibold">หมายเหตุเพิ่มเติม<textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label>
           </div>
-          <div className="sticky bottom-0 flex justify-end gap-3 border-t border-emerald-100 bg-white/95 p-5"><button type="button" onClick={cancelFormModal} className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-5 py-3 font-bold text-white shadow-md shadow-rose-200">ยกเลิก</button><button type="button" disabled={generating} onClick={createPdf} className="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 px-5 py-3 font-bold text-white shadow-md shadow-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{generating ? "กำลังสร้าง..." : "นำข้อมูลลงฟอร์ม"}</button></div>
+          <div className="sticky bottom-0 flex justify-end gap-3 border-t border-emerald-100 bg-white/95 p-5"><button type="button" onClick={cancelFormModal} className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-5 py-3 font-bold text-white shadow-md shadow-rose-200">ยกเลิก</button><button type="button" disabled={generating} onClick={createPdf} className="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 px-5 py-3 font-bold text-white shadow-md shadow-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{generating ? "กำลังสร้าง..." : onSelect ? "ใช้ข้อมูลนี้แนบสัญญา" : "นำข้อมูลลงฟอร์ม"}</button></div>
         </div>
       </div>}
     </div>

@@ -10,20 +10,24 @@ async function related(table: string, id: string, columns: string) {
 
 const join = (values: string[], separator = " ") => values.filter(Boolean).join(separator);
 
-export async function contractData(e: Record<string, string>) {
+export async function contractData(e: Record<string, string>, mode?: "119") {
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
+  // The 119-day form edits the open compensation record, including future starters.
+  const payQuery = supabaseAdmin.from("employee_compensations")
+    .select("base_salary,employee_compensation_components(status,amount,salary_components(component_code))")
+    .eq("employee_id", e.id).eq("status", "active");
+  if (mode === "119") payQuery.is("effective_to", null);
+  else payQuery.lte("effective_from", today).or("effective_to.is.null,effective_to.gte." + today);
   const [company, position, level, department, division, unit, nationality, pay] = await Promise.all([
-    related("companies", e.company_id, "company_name_th,company_name_en,address,tax_id,phone,logo_path,logo_url"),
+    related("companies", e.company_id, "company_name_th,company_name_en,address,tax_id,phone,logo_path,logo_url" +
+      (mode ? ",company_code,subdistrict,district,province,postcode,email" : "")),
     related("positions", e.position_id, "position_name"),
     related("position_levels", e.position_level_id, "level_code,level_name"),
     related("departments", e.department_id, "department_name"),
     related("divisions", e.division_id, "division_name"),
     related("units", e.unit_id, "unit_name"),
     related("nationalities", e.nationality_id, "nationality_name_th,nationality_name_en"),
-    supabaseAdmin.from("employee_compensations")
-      .select("base_salary,employee_compensation_components(status,amount,salary_components(component_code))")
-      .eq("employee_id", e.id).eq("status", "active").lte("effective_from", today)
-      .or("effective_to.is.null,effective_to.gte." + today)
+    payQuery
       .order("effective_from", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (pay.error) throw pay.error;
@@ -52,5 +56,5 @@ export async function contractData(e: Record<string, string>) {
     living: components.get("LIVING_ALLOWANCE") || "", fuel: components.get("FUEL_ALLOWANCE") || "",
     protection: components.get("SPECIAL_AGREEMENT") || "", other: components.get("OTHER_ALLOWANCE") || "",
   };
-  return { fields, logo: company.logo_path || company.logo_url };
+  return { fields, company, logo: company.logo_path || company.logo_url };
 }

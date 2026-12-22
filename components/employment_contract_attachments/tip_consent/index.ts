@@ -1,4 +1,4 @@
-import { copySinglePage, splitDocumentDate, embedAttachmentFont, formatDocumentDate, loadTemplate, value } from "../pdfHelpers";
+import { copySinglePage, embedAttachmentFont, formatDocumentDate, loadTemplate, value } from "../pdfHelpers";
 import type { EmploymentAttachmentInput, RenderedEmploymentAttachment } from "../types";
 
 import { drawTopText } from "../pdfFormHelpers";
@@ -25,12 +25,5 @@ export async function renderTipConsent(input: EmploymentAttachmentInput): Promis
   field(input.employeeNameTh, 50, 480, 150, 7.5, "center");
   field(input.witnessOneName, 220, 480, 150, 7.5, "center");
   field(input.witnessTwoName, 405, 480, 120, 7.5, "center");
-  const date = splitDocumentDate(input.issueDate || input.contractDate);
-  for (const offset of [0, 170.1, 340.2]) {
-    field(date[0], 122 + offset, 519, 9, 5.6, "center");
-    field(date[1], 135.5 + offset, 519, 9, 5.6, "center");
-    field(date[2], 149 + offset, 519, 12, 5.6, "center");
-  }
-
   return { key: "restaurant_staff_trip", filename: `Tip-Consent-${value(input.employeeCode) || "employee"}.pdf`, buffer: await pdf.save() };
 }

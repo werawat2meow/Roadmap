@@ -1,14 +1,38 @@
+import { personChoice, samePersonName } from "@/components/employment_contract_attachments/personChoice";
 import type { EmploymentAttachmentKey } from "@/components/employment_contract_attachments/types";
 
 export type AttachmentOptions = {
   orientationDate?: string;
   orientationLocation?: string;
   businessRate?: number;
+  briefedById?: string;
+  witnessOneId?: string;
+  witnessTwoId?: string;
+  briefedByName?: string;
+  witnessOneName?: string;
+  witnessTwoName?: string;
 };
 
 export function parseAttachmentOptions(keys: readonly EmploymentAttachmentKey[], raw: unknown) {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const options: AttachmentOptions = {};
+  if (keys.includes("driving_accident")) {
+    const person = personChoice(input.briefedById, input.briefedByName);
+    if (!person) return { error: "กรุณาเลือกหรือพิมพ์ชื่อหัวหน้าแผนก / ผู้ชี้แจง" } as const;
+    options.briefedById = person.id;
+    options.briefedByName = person.name;
+  }
+  if (keys.includes("restaurant_staff_trip")) {
+    const one = personChoice(input.witnessOneId, input.witnessOneName);
+    const two = personChoice(input.witnessTwoId, input.witnessTwoName);
+    if (!one || !two) return { error: "กรุณาระบุพยานเอกสารเงินทิปให้ครบ 2 คน" } as const;
+    if ((one.id && one.id.toLowerCase() === two.id?.toLowerCase()) || samePersonName(one.name, two.name))
+      return { error: "กรุณาระบุพยานคนละคน" } as const;
+    options.witnessOneId = one.id;
+    options.witnessOneName = one.name;
+    options.witnessTwoId = two.id;
+    options.witnessTwoName = two.name;
+  }
   if (keys.includes("orientation_acknowledgement")) {
     const date = input.orientationDate;
     if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)

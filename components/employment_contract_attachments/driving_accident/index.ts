@@ -1,4 +1,4 @@
-import { copySinglePage, splitDocumentDate, embedAttachmentFont, formatDocumentDate, loadTemplate, value } from "../pdfHelpers";
+import { copySinglePage, embedAttachmentFont, formatDocumentDate, loadTemplate, value } from "../pdfHelpers";
 import type { EmploymentAttachmentInput, RenderedEmploymentAttachment } from "../types";
 
 import { drawTopText } from "../pdfFormHelpers";
@@ -25,12 +25,5 @@ export async function renderDrivingAccident(input: EmploymentAttachmentInput): P
   // The template keeps the printed signature labels and lines. Only the names are added.
   field(input.employeeNameTh, 138, 668, 65, 7.5, "center");
   field(input.briefedByName, 393, 668, 65, 7.5, "center");
-  const date = splitDocumentDate(input.issueDate || input.contractDate);
-  for (const offset of [0, 255.1]) {
-    field(date[0], 162 + offset, 714, 11, 6, "center");
-    field(date[1], 179 + offset, 714, 11, 6, "center");
-    field(date[2], 196 + offset, 714, 15, 6, "center");
-  }
-
   return { key: "driving_accident", filename: `Driver-Conduct-${value(input.employeeCode) || "employee"}.pdf`, buffer: await pdf.save() };
 }

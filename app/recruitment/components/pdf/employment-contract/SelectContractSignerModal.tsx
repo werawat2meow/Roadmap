@@ -481,7 +481,7 @@ export function SelectContractSignerModal({
             ]
       }
     >
-      {loading ? <div className="flex justify-center py-8"><Spin tip="กำลังโหลดข้อมูลผู้ลงนาม..." /></div> : null}
+      {loading ? <div className="flex justify-center py-8"><Spin description="กำลังโหลดข้อมูลผู้ลงนาม..." /></div> : null}
       {error ? <Alert type="error" showIcon title={error} /> : null}
       {report ? <Alert className="mb-4" type="warning" showIcon title="ผลการส่งออก" description={<div style={{ whiteSpace: "pre-wrap" }}>{report}</div>} /> : null}
 

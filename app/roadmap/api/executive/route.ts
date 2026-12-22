@@ -3,9 +3,9 @@ import { supabaseAdmin } from "@/lib/supabaseServer";
 
 // ฟังก์ชันคำนวณเกรดตามเกณฑ์ที่คุณกำหนด
 const getGrade = (percent: number) => {
-  if (percent >= 80) return "A";
-  if (percent >= 70) return "B";
-  if (percent >= 60) return "C";
+  if (percent >= 85) return "A";
+  if (percent >= 75) return "B";
+  if (percent >= 65) return "C";
   if (percent >= 50) return "D";
   return "F";
 };
@@ -69,13 +69,11 @@ export async function GET() {
         first_name_en,
         last_name_en,
         department_id,
+        position_level_id,
         departments(department_name),
+        position_levels(level_code, level_name),
         positions(
-          position_name,
-          position_level_mappings(
-            is_default,
-            position_levels(level_code, level_name)
-          )
+          position_name
         )
       `,
       )
@@ -163,23 +161,21 @@ export async function GET() {
 
       const rawScore = Number(item.totalScore || 0);
       const maxScore = Number(item.maxScore) > 0 ? Number(item.maxScore) : 100;
-      const scorePercent = Math.round((rawScore / maxScore) * 100);
+      // Match the two-decimal percentage used when saving the evaluation grade.
+      const scorePercent = Math.round((rawScore / maxScore) * 100 * 100) / 100;
       const calculatedGrade = getGrade(scorePercent);
 
-      const levelMapping =
-        emp?.positions?.position_level_mappings?.find(
-          (m: any) => m.is_default,
-        ) || emp?.positions?.position_level_mappings?.[0];
-      const positionLevel = levelMapping?.position_levels;
+      const positionLevel = emp?.position_levels;
       const levelCode =
         positionLevel?.level_code || positionLevel?.level_name || "";
 
-      const displayLevel = item.newLevel || levelCode || "P1";
+      const displayLevel = levelCode || "P1";
       const deptName = emp?.departments?.department_name || "ไม่ระบุแผนก";
       const posName = emp?.positions?.position_name || "พนักงาน";
 
       return {
         id: item.id,
+        employeeId: item.employee_id,
         name:
           `${emp?.first_name_th || ""} ${emp?.last_name_th || ""}`.trim() ||
           "ไม่พบชื่อ",

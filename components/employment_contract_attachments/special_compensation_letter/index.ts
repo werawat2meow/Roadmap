@@ -1,0 +1,1 @@
+export { renderSpecialCompensationLetter } from "../specialCompensationLetter";

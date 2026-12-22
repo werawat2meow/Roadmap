@@ -4,7 +4,11 @@ import { createNotification } from "@/lib/notifications/createNotification";
 import { getEvaluationCycleInfo } from "@/lib/roadmap/cycleHelper";
 import { getRoadmapCycleSettings } from "@/lib/roadmap/cycleSettingsServer";
 import { writeRoadmapAuditLog } from "@/lib/roadmap/auditLog";
-import { requireRoadmapPermission } from "@/lib/roadmap/permissions";
+import {
+  getCurrentRoadmapAccess,
+  requireRoadmapPermission,
+} from "@/lib/roadmap/permissions";
+import { validateEvaluationScores } from "./validation";
 
 const isUuid = (value: string) =>
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(
@@ -180,6 +184,91 @@ export async function POST(req: Request) {
     );
   }
 
+  if (!["Nominated", "Draft", "Submitted"].includes(status)) {
+    return NextResponse.json(
+      { success: false, error: "สถานะการประเมินไม่ถูกต้อง" },
+      { status: 400 },
+    );
+  }
+  // MGR includes empty UI rows; ignore only unselected rows with zero score.
+  if (Array.isArray(body.scores)) {
+    body.scores = body.scores.filter(
+      (row: any) => !row || row.categoryItemId || Number(row.score) !== 0,
+    );
+  }
+  const scoreError = validateEvaluationScores(body);
+  if (scoreError) {
+    return NextResponse.json(
+      { success: false, error: scoreError },
+      { status: 400 },
+    );
+  }
+
+  const evaluationId = body.evaluationId?.trim();
+  let existingEval: any = null;
+  if (evaluationId) {
+    const { data, error } = await supabaseAdmin
+      .from("rm_evaluations")
+      .select("id,employee_id,status,extra_data")
+      .eq("id", evaluationId)
+      .maybeSingle();
+    if (error) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: 500 },
+      );
+    }
+    if (!data || data.employee_id !== employeeId) {
+      return NextResponse.json(
+        { success: false, error: "ไม่พบรายการประเมิน" },
+        { status: 404 },
+      );
+    }
+    if (["Completed", "Rejected", "SalaryUpdated"].includes(data.status)) {
+      return NextResponse.json(
+        { success: false, error: "รายการประเมินสิ้นสุดแล้ว ไม่สามารถแก้ไขได้" },
+        { status: 409 },
+      );
+    }
+    existingEval = data;
+  }
+
+  if (status === "Submitted") {
+    const currentAccess = await getCurrentRoadmapAccess();
+    const isSuperAdmin =
+      currentAccess.ok && currentAccess.isSuperAdmin === true;
+
+    let reviewerIds: string[] = Array.isArray(body.managerIds)
+      ? body.managerIds
+      : [];
+    if (evaluationId) {
+      const { data, error } = await supabaseAdmin
+        .from("rm_evaluation_reviewers")
+        .select("manager_id")
+        .eq("evaluation_id", evaluationId);
+      if (error) {
+        return NextResponse.json(
+          { success: false, error: error.message },
+          { status: 500 },
+        );
+      }
+      reviewerIds = (data || []).map((reviewer) => reviewer.manager_id);
+    }
+    if (!isSuperAdmin && reviewerIds.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "กรุณากำหนดผู้ประเมินก่อนส่งประเมิน" },
+        { status: 400 },
+      );
+    }
+    if (!isSuperAdmin && !reviewerIds.includes(evaluatorId)) {
+      return NextResponse.json(
+        { success: false, error: "คุณไม่ได้รับมอบหมายให้ประเมินรายการนี้" },
+        { status: 403 },
+      );
+    }
+  }
+
+  const cycleSettings = await getRoadmapCycleSettings();
   let evaluationTypeId = requestedTypeId || null;
   if (!evaluationTypeId) {
     try {
@@ -205,11 +294,103 @@ export async function POST(req: Request) {
     );
   }
 
+  let evaluationTypeName = String(requestedTypeName || "").trim();
+  if (!evaluationTypeName) {
+    const { data: typeRow, error: typeNameError } = await supabaseAdmin
+      .from("rm_evaluation_types")
+      .select("name")
+      .eq("id", evaluationTypeId)
+      .maybeSingle();
+
+    if (typeNameError) {
+      return NextResponse.json(
+        { success: false, error: typeNameError.message },
+        { status: 500 },
+      );
+    }
+
+    evaluationTypeName = String(typeRow?.name || "").trim();
+  }
+
+  if (evaluationTypeName.toLowerCase() !== "probation") {
+    const { data: employee, error: employeeError } = await supabaseAdmin
+      .from("employees")
+      .select(
+        "employee_statuses:employee_statuses!employees_employee_status_id_fkey(status_code)",
+      )
+      .eq("id", employeeId)
+      .maybeSingle();
+
+    if (employeeError) {
+      return NextResponse.json(
+        { success: false, error: employeeError.message },
+        { status: 500 },
+      );
+    }
+
+    const isPermanentEmployee =
+      employee?.employee_statuses?.[0]?.status_code?.toUpperCase() === "ACTIVE";
+
+    if (!isPermanentEmployee) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "พนักงานยังไม่เป็นพนักงานประจำ จึงประเมินได้เฉพาะ Probation",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
+  const isLateSubmissionEligible = [
+    "performance",
+    "promote",
+    "progression",
+  ].includes(evaluationTypeName.toLowerCase());
+
+  if (status === "Submitted" && isLateSubmissionEligible) {
+    const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
+
+    if (cycleInfo.isManagerLocked) {
+      const { data: exception, error: exceptionError } = await supabaseAdmin
+        .from("rm_cycle_submission_exceptions")
+        .select("id")
+        .eq("manager_id", evaluatorId)
+        .eq("status", "active")
+        .gte("expires_at", new Date().toISOString())
+        .limit(1)
+        .maybeSingle();
+
+      if (exceptionError) {
+        return NextResponse.json(
+          { success: false, error: exceptionError.message },
+          { status: 500 },
+        );
+      }
+
+      if (!exception) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "ระบบปิดรับผลการประเมินประจำรอบแล้ว และยังไม่มีสิทธิ์ส่งคะแนนกรณีพิเศษ",
+          },
+          { status: 403 },
+        );
+      }
+    }
+  }
+
   const isManagerSubmitting = body.status === "Submitted";
   // ถ้ากด Submit ให้เป็น In_Review ไว้ก่อน จนกว่าจะตรวจพบว่าทุกคนกดครบแล้ว
   const isNomination = body.status === "Nominated";
 
-  const cycleSettings = await getRoadmapCycleSettings();
+  if (isNomination && !body.extra_data?.evaluation_month) {
+    return NextResponse.json(
+      { success: false, error: "กรุณาระบุเดือนที่ต้องการประเมิน" },
+      { status: 400 },
+    );
+  }
 
   if (isNomination) {
     const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
@@ -225,20 +406,8 @@ export async function POST(req: Request) {
   }
   const targetStatus = isManagerSubmitting ? "In_Review" : body.status;
 
-  const evaluationId = body.evaluationId?.trim();
-
-  let existingReviewerSubmissions: Record<string, any> = {};
-  if (evaluationId) {
-    const { data: existingEval } = await supabaseAdmin
-      .from("rm_evaluations")
-      .select("extra_data")
-      .eq("id", evaluationId)
-      .maybeSingle();
-    if (existingEval?.extra_data?.reviewer_submissions) {
-      existingReviewerSubmissions =
-        existingEval.extra_data.reviewer_submissions;
-    }
-  }
+  const existingReviewerSubmissions: Record<string, any> =
+    existingEval?.extra_data?.reviewer_submissions || {};
 
   // ถ้าผู้ประเมินคนนี้กด Submit ให้บันทึกคะแนนจริงของคนนี้ไว้ (รวม Company + Department + Expectations ครบ)
   if (isManagerSubmitting) {
@@ -288,6 +457,7 @@ export async function POST(req: Request) {
       .from("rm_evaluations")
       .update(evalPayload)
       .eq("id", evaluationId)
+      .eq("status", existingEval.status)
       .select()
       .single();
 
@@ -384,37 +554,87 @@ export async function POST(req: Request) {
     }
   }
 
-  // 1. เพิ่มผู้ประเมิน: ทำเฉพาะตอนสร้างใหม่ หรือเมื่อมีการส่ง managerIds มาตอนสร้าง
-  if (
-    !evaluationId &&
-    Array.isArray(body.managerIds) &&
-    body.managerIds.length > 0
-  ) {
-    const reviewerPayload = body.managerIds.map((managerId: string) => ({
-      evaluation_id: evalData.id,
-      manager_id: managerId,
-      status: "Pending",
-    }));
+  // 1. เพิ่ม/ซิงก์ผู้ประเมินทั้งตอนสร้างใบใหม่และตอนแก้ไขใบเดิม
+  if (Array.isArray(body.managerIds) && (!evaluationId || status === "Draft")) {
+    const requestedReviewerIds: string[] = Array.from(
+      new Set(
+        body.managerIds
+          .map((managerId: unknown): string => String(managerId ?? "").trim())
+          .filter(
+            (managerId: string): managerId is string => managerId.length > 0,
+          ),
+      ),
+    );
 
-    const { error: reviewerError } = await supabaseAdmin
-      .from("rm_evaluation_reviewers")
-      .insert(reviewerPayload);
+    const { data: existingReviewers, error: existingReviewersError } =
+      await supabaseAdmin
+        .from("rm_evaluation_reviewers")
+        .select("id,manager_id")
+        .eq("evaluation_id", evalData.id);
 
-    if (reviewerError) {
-      console.error(
-        "rm_evaluation_reviewers insert failed",
-        reviewerError,
-        reviewerPayload,
-      );
+    if (existingReviewersError) {
       return NextResponse.json(
-        { success: false, error: reviewerError.message },
+        { success: false, error: existingReviewersError.message },
         { status: 500 },
       );
+    }
+
+    const existingReviewerIds = new Set(
+      (existingReviewers || []).map((reviewer) => String(reviewer.manager_id)),
+    );
+    const requestedReviewerIdSet = new Set(requestedReviewerIds);
+
+    const reviewersToRemove = (existingReviewers || []).filter(
+      (reviewer) => !requestedReviewerIdSet.has(String(reviewer.manager_id)),
+    );
+
+    for (const reviewer of reviewersToRemove) {
+      const { error: removeReviewerError } = await supabaseAdmin
+        .from("rm_evaluation_reviewers")
+        .delete()
+        .eq("id", reviewer.id);
+
+      if (removeReviewerError) {
+        return NextResponse.json(
+          { success: false, error: removeReviewerError.message },
+          { status: 500 },
+        );
+      }
+    }
+
+    const reviewerPayload = requestedReviewerIds
+      .filter((managerId) => !existingReviewerIds.has(managerId))
+      .map((managerId) => ({
+        evaluation_id: evalData.id,
+        manager_id: managerId,
+        status: "Pending",
+      }));
+
+    if (reviewerPayload.length > 0) {
+      const { error: reviewerError } = await supabaseAdmin
+        .from("rm_evaluation_reviewers")
+        .insert(reviewerPayload);
+
+      if (reviewerError) {
+        console.error(
+          "rm_evaluation_reviewers insert failed",
+          reviewerError,
+          reviewerPayload,
+        );
+        return NextResponse.json(
+          { success: false, error: reviewerError.message },
+          { status: 500 },
+        );
+      }
     }
   }
 
   // 2. บันทึกคะแนนแยกรายบุคคลของผู้ประเมินคนนี้ลง rm_evaluation_reviewer_scores
-  if (evaluatorId && Array.isArray(body.scores) && body.scores.length > 0) {
+  if (
+    evaluatorId &&
+    (isManagerSubmitting ||
+      (Array.isArray(body.scores) && body.scores.length > 0))
+  ) {
     const { data: currentReviewer } = await supabaseAdmin
       .from("rm_evaluation_reviewers")
       .select("id")
@@ -437,7 +657,7 @@ export async function POST(req: Request) {
         .delete()
         .eq("reviewer_id", currentReviewer.id);
 
-      const reviewerScoreRows = body.scores.map((s: any) => {
+      const reviewerScoreRows = (body.scores || []).map((s: any) => {
         const maxAllowed = Number(s.max ?? s.weight ?? 0);
         const rawScore = Number(s.score ?? 0);
         const clamped =
@@ -450,9 +670,12 @@ export async function POST(req: Request) {
         };
       });
 
-      const { error: reviewerScoreError } = await supabaseAdmin
-        .from("rm_evaluation_reviewer_scores")
-        .insert(reviewerScoreRows);
+      const { error: reviewerScoreError } =
+        reviewerScoreRows.length > 0
+          ? await supabaseAdmin
+              .from("rm_evaluation_reviewer_scores")
+              .insert(reviewerScoreRows)
+          : { error: null };
 
       if (reviewerScoreError) {
         console.error(

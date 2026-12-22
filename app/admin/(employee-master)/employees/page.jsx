@@ -1,23 +1,36 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useState,} from "react";
-import {Form,message,Modal,Segmented,} from "antd";
-import {ApartmentOutlined,TeamOutlined,UnorderedListOutlined,} from "@ant-design/icons";
+import {Button,Form,message,Modal,} from "antd";
+import {DownloadOutlined,TeamOutlined,} from "@ant-design/icons";
+import { usePathname, useRouter } from "next/navigation";
 import dayjs from "dayjs";
-import LoadingOrb from "@/app/components/LoadingOrb";
 import MasterLayout from "@/app/admin/(employee-master)/components/master/MasterLayout";
 import MasterPageHeader from "@/app/admin/(employee-master)/components/master/MasterPageHeader";
-import PageInfoAlert from "@/app/admin/(employee-master)/components/common/PageInfoAlert";
-import EmployeeSearch from "./components/EmployeeSearch";
-import EmployeeSummaryCards from "./components/EmployeeSummaryCards";
-import EmployeeTable from "./components/EmployeeTable";
-import EmployeeOrganizationView from "./components/EmployeeOrganizationView";
+import EmployeeOverview from "./components/EmployeeOverview";
+import EmployeeListCard from "./components/EmployeeListCard";
+import EmployeeImportActions from "./components/EmployeeImportActions";
 import EmployeeWizardModal from "./components/EmployeeWizardModal";
 import {EMPLOYEE_STEP_FIELDS, EMPLOYEE_WIZARD_STEPS} from "./components/EmployeeWizardForm";
 import useScopedPermissions from "@/hooks/useScopedPermissions";
 
-const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 10;
 const LAST_WIZARD_STEP = EMPLOYEE_WIZARD_STEPS.length - 1;
+
+const EMPLOYEE_GROUP_OPTIONS = [
+  {
+    value: "PROBATION",
+    label: "พนักงานทดลองงาน",
+  },
+  {
+    value: "ACTIVE",
+    label: "พนักงานประจำ",
+  },
+  {
+    value: "RESIGNED",
+    label: "พนักงานที่ลาออกแล้ว",
+  },
+];
 
 const DEFAULT_FORM_VALUES = {
   /* -------------------------------------------------------
@@ -135,6 +148,7 @@ const DEFAULT_FORM_VALUES = {
   confirmation_date: null,
   termination_date: null,
   resignation_date: null,
+  resignation_reason: "",
   retirement_date: null,
 
   status: "active",
@@ -259,6 +273,16 @@ const MASTER_ENDPOINTS = {
   roles:
     "/api/admin/roles?all=true&is_active=true",
 };
+
+const LIST_MASTER_KEYS = new Set([
+  "branches",
+  "branchDepartments",
+  "departments",
+  "divisions",
+  "units",
+  "positionLevels",
+  "employeeStatuses",
+]);
 
 function getApiMessage(
   result,
@@ -760,6 +784,9 @@ function createEmployeeFormValues(record) {
       toDayjs(
         record.resignation_date
       ),
+
+    resignation_reason:
+      record.resignation_reason || "",
 
     retirement_date:
       toDayjs(
@@ -1447,6 +1474,9 @@ function buildEmployeePayload(values,{
         values.resignation_date
       ),
 
+    resignation_reason:
+      cleanNullableText(values.resignation_reason),
+
     retirement_date:
       formatDateForApi(
         values.retirement_date
@@ -1521,7 +1551,20 @@ function buildEmployeePayload(values,{
     bank_account_name:
       isCreate
         ? cleanNullableText(
-            values.bank_account_name
+            [
+              values.first_name_th,
+              values.middle_name_th,
+              values.last_name_th,
+            ]
+              .filter(Boolean)
+              .join(" ") ||
+              [
+                values.first_name_en,
+                values.middle_name_en,
+                values.last_name_en,
+              ]
+                .filter(Boolean)
+                .join(" ")
           )
         : undefined,
 
@@ -1614,6 +1657,8 @@ function buildEmployeePayload(values,{
 }
 
 export default function EmployeesPage() {
+  const pathname = usePathname();
+  const isListPage = pathname === "/admin/employees/list";
 
   /* =========================================================
      Permission + Employee Scope
@@ -1678,10 +1723,11 @@ export default function EmployeesPage() {
     inactive: 0,
     resigned: 0,
     probation: 0,
+    regular: 0,
   });
 
   const [page, setPage] =useState(1);
-  const [pageSize, setPageSize] =useState(DEFAULT_PAGE_SIZE);
+  const pageSize = DEFAULT_PAGE_SIZE;
   const [total, setTotal] =useState(0);
 
   /* =======================================================
@@ -1758,6 +1804,9 @@ export default function EmployeesPage() {
   const [branchGroupId,setBranchGroupId,] = useState("");
   const [branchId,setBranchId,] = useState("");
   const [departmentId,setDepartmentId,] = useState("");
+  const [divisionId,setDivisionId] = useState("");
+  const [unitId,setUnitId] = useState("");
+  const [positionLevelId,setPositionLevelId] = useState("");
   const [employeeStatusId,setEmployeeStatusId,] = useState("");
   const [employmentTypeId,setEmploymentTypeId,] = useState("");
   const [status, setStatus] =useState("");
@@ -1767,6 +1816,7 @@ export default function EmployeesPage() {
   const [saving, setSaving] =useState(false);
   const [deletingId,setDeletingId,] = useState(null);
   const [uploadLoading,setUploadLoading,] = useState(false);
+  const [exporting,setExporting,] = useState(false);
   const [modalOpen,setModalOpen,] = useState(false);
   const [modalMode,setModalMode,] = useState("create");
   const [selectedRecord,setSelectedRecord,] = useState(null);
@@ -1860,17 +1910,16 @@ export default function EmployeesPage() {
 
   const fetchMasterData =
     useCallback(async () => {
-      if (!canView) {
+      if (!canView || !isListPage) {
         return;
       }
 
       setMasterLoading(true);
 
       try {
-        const entries =
-          Object.entries(
-            MASTER_ENDPOINTS
-          );
+        const entries = Object.entries(MASTER_ENDPOINTS).filter(
+          ([key]) => !isListPage || LIST_MASTER_KEYS.has(key),
+        );
 
         const results =
           await Promise.all(
@@ -1931,6 +1980,7 @@ export default function EmployeesPage() {
     }, [
       canView,
       fetchMasterEndpoint,
+      isListPage,
     ]);
 
   const fetchEmployees =
@@ -1955,9 +2005,13 @@ export default function EmployeesPage() {
           String(pageSize)
         );
 
+        params.set("include_summary", isListPage ? "false" : "true");
+        if (isListPage) params.set("list_view", "true");
+        else params.set("summary_only", "true");
+
         params.set(
-          "include_summary",
-          "true"
+          "exclude_employee_codes",
+          "9999999"
         );
 
         if (debouncedSearch) {
@@ -1994,6 +2048,10 @@ export default function EmployeesPage() {
             departmentId
           );
         }
+
+        if (divisionId) params.set("division_id", divisionId);
+        if (unitId) params.set("unit_id", unitId);
+        if (positionLevelId) params.set("position_level_id", positionLevelId);
 
         if (employeeStatusId) {
           params.set(
@@ -2092,6 +2150,11 @@ export default function EmployeesPage() {
                 normalized.summary
                   .probation
               ) || 0,
+            regular:
+              Number(
+                normalized.summary
+                  .regular
+              ) || 0,
           });
         } else {
           setSummary({
@@ -2124,6 +2187,11 @@ export default function EmployeesPage() {
                 (item) =>
                   item.probation_status ===
                   "probation"
+              ).length,
+            regular:
+              normalized.rows.filter(
+                (item) =>
+                  String(item.employee_statuses?.status_code || item.status_code || "").toUpperCase() === "ACTIVE"
               ).length,
           });
         }
@@ -2164,10 +2232,14 @@ export default function EmployeesPage() {
       branchGroupId,
       branchId,
       departmentId,
+      divisionId,
+      unitId,
+      positionLevelId,
       employeeStatusId,
       employmentTypeId,
       status,
       hasUserAccount,
+      isListPage,
     ]);
 
   /*
@@ -2344,11 +2416,18 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchMasterData();
+    if (!isListPage) return;
+
+    const timer = setTimeout(() => {
+      void fetchMasterData();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,
     canView,
+    isListPage,
     fetchMasterData,
   ]);
 
@@ -2361,7 +2440,11 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchEmployees();
+    const timer = setTimeout(() => {
+      void fetchEmployees();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,
@@ -2380,7 +2463,11 @@ export default function EmployeesPage() {
       return;
     }
 
-    fetchStructureEmployees();
+    const timer = setTimeout(() => {
+      void fetchStructureEmployees();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [
     authLoading,
     user,
@@ -2389,6 +2476,7 @@ export default function EmployeesPage() {
     fetchStructureEmployees,
   ]);
 
+  const createRouter = useRouter();
   const handleCreate =
     useCallback(() => {
       if (!canCreate) {
@@ -2399,21 +2487,16 @@ export default function EmployeesPage() {
         return;
       }
 
-      setSelectedRecord(null);
-      setModalMode("create");
-      setCurrentStep(0);
-
-      form.resetFields();
-
-      form.setFieldsValue({
-        ...DEFAULT_FORM_VALUES,
-      });
-
-      setModalOpen(true);
+      createRouter.push("/admin/employees/list/new");
     }, [
       canCreate,
-      form,
+      createRouter,
     ]);
+
+  useEffect(() => {
+    window.addEventListener("employee:create", handleCreate);
+    return () => window.removeEventListener("employee:create", handleCreate);
+  }, [handleCreate]);
 
   const handleView = useCallback( (record) => {
     if (!canView) {
@@ -2438,14 +2521,9 @@ export default function EmployeesPage() {
       );
       return;
     }
-      setSelectedRecord(record);
-      setModalMode("edit");
-      setCurrentStep(0);
-      form.resetFields();
-      form.setFieldsValue(createEmployeeFormValues(record));
-      setModalOpen(true);
+    createRouter.push(`/admin/employees/list/${encodeURIComponent(record.id)}/edit`);
     },
-    [canEdit,form,]
+    [canEdit, createRouter]
   );
 
   const handleEditFromView = useCallback(() => {
@@ -3471,6 +3549,8 @@ export default function EmployeesPage() {
 
     setBranchId("");
     setDepartmentId("");
+    setDivisionId("");
+    setUnitId("");
 
     setPage(1);
   }, []);
@@ -3486,6 +3566,8 @@ export default function EmployeesPage() {
   const handleBranchChange  = useCallback((value) => {
     setBranchId(value || "");
     setDepartmentId("");
+    setDivisionId("");
+    setUnitId("");
 
     setPage(1);
   }, []);
@@ -3494,6 +3576,8 @@ export default function EmployeesPage() {
     setDepartmentId(
       value || ""
     );
+    setDivisionId("");
+    setUnitId("");
 
     setPage(1);
   }, []);
@@ -3535,6 +3619,8 @@ export default function EmployeesPage() {
     setBranchGroupId("");
     setBranchId("");
     setDepartmentId("");
+    setDivisionId("");
+    setUnitId("");
 
     setEmployeeStatusId("");
     setEmploymentTypeId("");
@@ -3545,46 +3631,10 @@ export default function EmployeesPage() {
     setPage(1);
   }, []);
 
-  const handleTableChange = useCallback(
-  (pagination, filters, sorter) => {
-    const nextPage =
-      pagination?.current || 1;
-
-    const nextPageSize =
-      pagination?.pageSize ||
-      DEFAULT_PAGE_SIZE;
-
-    if (
-      nextPageSize !== pageSize
-    ) {
-      /*
-       * เคลียร์ rows ของ pageSize เก่า
-       * ก่อน render pageSize ใหม่
-       *
-       * กัน Antd warning:
-       * dataSource.length > pagination.pageSize
-       */
-      setEmployees([]);
-
-      setPageSize(
-        nextPageSize
-      );
-
-      setPage(1);
-
-      return;
-    }
-
-    setPage(nextPage);
-  },
-  [pageSize]
-);
-
   const handleRefresh = useCallback(async () => {
-    const requests = [
-      fetchMasterData(),
-      fetchEmployees(),
-    ];
+    const requests = [fetchEmployees()];
+
+    if (isListPage) requests.unshift(fetchMasterData());
 
     if (
       employeeView ===
@@ -3600,18 +3650,156 @@ export default function EmployeesPage() {
     );
   }, [
     employeeView,
+    isListPage,
     fetchMasterData,
     fetchEmployees,
     fetchStructureEmployees,
   ]);
 
+  const handleExportExcel = useCallback(async () => {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams({ all: "true", list_view: "false" });
+      const filterParams = { search: search.trim(), branch_id: branchId, department_id: departmentId, division_id: divisionId, unit_id: unitId, position_level_id: positionLevelId, employee_status_id: employeeStatusId };
+      Object.entries(filterParams).forEach(([key, value]) => { if (value) params.set(key, value); });
+
+      const response = await fetch(`/api/admin/employees?${params.toString()}`, { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || result.error || "ไม่สามารถส่งออก Excel ได้");
+
+      const rows = Array.isArray(result.data) ? result.data : [];
+      if (!rows.length) {
+        message.info("ไม่พบข้อมูลพนักงานตามตัวกรองปัจจุบัน");
+        return;
+      }
+
+      const safeCell = (input) => {
+        if (input === null || input === undefined) return "";
+        const text = String(input);
+        return /^[=+@-]/.test(text) ? `'${text}` : text;
+      };
+      const fullName = (row, first, middle, last) => [row[first], row[middle], row[last]].filter(Boolean).join(" ");
+      const formatDate = (value) => {
+        if (!value) return "";
+        const [year, month, day] = String(value).slice(0, 10).split("-");
+        return year && month && day ? `${day}/${month}/${year}` : String(value);
+      };
+      const readableRows = rows.map((row) => ({
+        "รหัสพนักงาน": row.employee_code,
+        "ชื่อ-นามสกุล (ไทย)": fullName(row, "first_name_th", "middle_name_th", "last_name_th"),
+        "ชื่อ-นามสกุล (อังกฤษ)": fullName(row, "first_name_en", "middle_name_en", "last_name_en"),
+        "ชื่อเล่น": row.nick_name || row.nickname_th || row.nickname_en,
+        "ชื่อบริษัท": row.companies?.company_name_th || row.companies?.company_code,
+        "ชื่อสังกัด": row.branches?.branch_name || row.branches?.branch_code,
+        "แผนก": row.departments?.department_name || row.departments?.department_code,
+        "ฝ่าย": row.divisions?.division_name || row.divisions?.division_code,
+        "หน่วย": row.units?.unit_name || row.units?.unit_code,
+        "ตำแหน่ง": row.positions?.position_name || row.positions?.position_code,
+        "Level P": row.position_levels?.level_code,
+        "สถานะพนักงาน": (() => {
+          const statusCode = String(row.employee_statuses?.status_code || "").toUpperCase();
+          const statusName = String(row.employee_statuses?.status_name || "").trim();
+          const normalizedStatus = `${statusCode} ${statusName}`.toUpperCase();
+          if (normalizedStatus.includes("RESIGNED") || statusName.includes("ลาออก")) return "ลาออก";
+          if (normalizedStatus.includes("PROBATION") || statusName.includes("ทดลองงาน")) return "ทดลองงาน";
+          if (normalizedStatus.includes("ACTIVE") || statusName.includes("ปัจจุบัน")) return "พนักงานปัจจุบัน";
+          if (statusCode === "RESIGNED" || row.status === "resigned") return "ลาออก";
+          return "พนักงานปัจจุบัน";
+        })(),
+        "เพศ": row.gender,
+        "สัญชาติ": row.nationality,
+        "วันเกิด": row.birth_date,
+        "เลขบัตรประชาชน": row.citizen_id,
+        "เลขที่หนังสือเดินทาง": row.passport_no,
+        "วันหมดอายุหนังสือเดินทาง": row.passport_expire_date,
+        "เบอร์โทรศัพท์": row.phone,
+        "เบอร์มือถือ": row.mobile_phone,
+        "วันที่เริ่มงาน": formatDate(row.start_work_date || row.hire_date),
+        "หมายเหตุ": row.remark,
+      })).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, safeCell(value)])));
+
+      const ExcelJSModule = await import("exceljs");
+      const ExcelJS = ExcelJSModule.default || ExcelJSModule;
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Employees");
+      const headers = Object.keys(readableRows[0]);
+
+      worksheet.columns = headers.map((header) => ({
+        header,
+        key: header,
+        width: Math.min(36, Math.max(16, header.length + 2)),
+      }));
+      readableRows.forEach((row) => worksheet.addRow(row));
+
+      worksheet.views = [{ state: "frozen", ySplit: 1 }];
+      worksheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: headers.length },
+      };
+
+      worksheet.getRow(1).height = 24;
+      worksheet.getRow(1).eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: "FF000000" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFFFC000" },
+        };
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      });
+
+      worksheet.eachRow((row) => {
+        row.eachCell((cell) => {
+          cell.border = {
+            top: { style: "thin", color: { argb: "FF808080" } },
+            left: { style: "thin", color: { argb: "FF808080" } },
+            bottom: { style: "thin", color: { argb: "FF808080" } },
+            right: { style: "thin", color: { argb: "FF808080" } },
+          };
+          if (row.number > 1) cell.alignment = { vertical: "middle", wrapText: true };
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = `employees-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(downloadUrl);
+      message.success(`ส่งออกข้อมูลพนักงาน ${rows.length} รายการแล้ว`);
+    } catch (error) {
+      message.error(error?.message || "ไม่สามารถส่งออก Excel ได้");
+    } finally {
+      setExporting(false);
+    }
+  }, [branchId, departmentId, divisionId, employeeStatusId, positionLevelId, search, unitId]);
+
   const canEditSelectedRecord = useMemo(() => {
     return Boolean(selectedRecord && canEdit);
   }, [selectedRecord,canEdit,]);
 
-  if (authLoading) return <LoadingOrb />;
+  const selectedBranchDepartments = branchId
+    ? new Set(
+        scopedMasterData.branchDepartments
+          .filter((item) => item.branch_id === branchId)
+          .map((item) => item.department_id)
+      )
+    : null;
+  const departmentOptions = scopedMasterData.departments.filter(
+    (item) => !selectedBranchDepartments || selectedBranchDepartments.has(item.id)
+  );
+  const divisionOptions = scopedMasterData.divisions.filter(
+    (item) => !departmentId || item.department_id === departmentId
+  );
+  const unitOptions = scopedMasterData.units.filter(
+    (item) => !divisionId || item.division_id === divisionId
+  );
+
+  if (authLoading) return null;
   if (!user || !canView) {
-    return <LoadingOrb />;
+    return null;
   }
 
   return (
@@ -3622,229 +3810,100 @@ export default function EmployeesPage() {
             icon={
               <TeamOutlined className="text-blue-600" />
             }
-            title="พนักงาน"
-            subtitle="จัดการข้อมูลพนักงาน โครงสร้างองค์กร การจ้างงาน Payroll บัญชีผู้ใช้งาน Role และ Permission"
+            title={isListPage ? "รายชื่อพนักงาน" : "ภาพรวมพนักงาน"}
+            subtitle={isListPage ? "ค้นหาและจัดการข้อมูลพนักงาน" : "จำนวนพนักงานตามสถานะปัจจุบัน"}
             loading={loading}
-            canRefresh
-            canCreate={canCreate}
+            canRefresh={!isListPage}
+            extra={isListPage ? <div className="flex flex-wrap items-center gap-2">
+              <Button type="primary" icon={<DownloadOutlined />} loading={exporting} onClick={() => void handleExportExcel()} className="!h-10 !rounded-xl !border-0 !px-4 !font-semibold !text-white !shadow-md !shadow-emerald-900/20 !bg-gradient-to-r !from-emerald-800 !to-green-700 hover:!from-emerald-900 hover:!to-green-800 hover:!text-white [&_.anticon]:!text-white [&.ant-btn-disabled]:!text-white">
+                ส่งออก Excel
+              </Button>
+              {canCreate && <EmployeeImportActions onImported={handleRefresh} />}
+            </div> : null}
+            canCreate={isListPage && canCreate}
             createText="เพิ่มพนักงาน"
-            onRefresh={handleRefresh}
+            createClassName="!from-green-500 !to-emerald-700 hover:!from-green-600 hover:!to-emerald-800"
             onCreate={handleCreate}
-          />
-          <PageInfoAlert
-            title="Employee Wizard"
-            description="เพิ่มช่องใส่เงินเดือน ระบบจะสร้างรหัสพนักงานจาก Employee Code Setting และ Running Number แบบ Atomic จากนั้นใช้รหัสพนักงานเป็น Username และรหัสผ่านชั่วคราว พร้อมผูก Role ซึ่งสามารถมีหลาย Permission ผ่าน role_permissions"
+            onRefresh={handleRefresh}
           />
         </>
       }
 
-      search={
-        <EmployeeSearch
-          search={search}
-          companyId={companyId}
-          branchGroupId={
-            branchGroupId
-          }
-          branchId={branchId}
-          departmentId={
-            departmentId
-          }
-          employeeStatusId={
-            employeeStatusId
-          }
-          employmentTypeId={
-            employmentTypeId
-          }
-          status={status}
-          hasUserAccount={
-            hasUserAccount
-          }
-          companies={
-            scopedMasterData.companies
-          }
-          branchGroups={
-            scopedMasterData.branchGroups
-          }
-          branches={
-            scopedMasterData.branches
-          }
-          departments={
-            scopedMasterData.departments
-          }
-          employeeStatuses={
-            masterData.employeeStatuses
-          }
-          employmentTypes={
-            masterData.employmentTypes
-          }
-          loading={loading}
-          masterLoading={
-            masterLoading
-          }
-          onSearchChange={
-            handleSearchChange
-          }
-          onCompanyChange={
-            handleCompanyChange
-          }
-          onBranchGroupChange={
-            handleBranchGroupChange
-          }
-          onBranchChange={
-            handleBranchChange
-          }
-          onDepartmentChange={
-            handleDepartmentChange
-          }
-          onEmployeeStatusChange={
-            handleEmployeeStatusChange
-          }
-          onEmploymentTypeChange={
-            handleEmploymentTypeChange
-          }
-          onStatusChange={
-            handleStatusChange
-          }
-          onHasUserAccountChange={
-            handleHasUserAccountChange
-          }
-          onClear={
-            handleClearFilters
-          }
-          onRefresh={
-            handleRefresh
-          }
-        />
-      }
-
-      summary={
-        <EmployeeSummaryCards
-          summary={summary}
-          loading={loading}
-        />
-      }
-
-      table={
-        <div className="mt-6 space-y-4">
-          <div className="flex justify-end">
-            <Segmented
+      search={isListPage ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <input
+            type="search"
+            aria-label="ค้นหารายชื่อพนักงาน"
+            placeholder="พิมพ์ชื่อหรือรหัสพนักงานเพื่อค้นหา"
+            value={search}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            className="mb-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder:text-slate-600 outline-none focus:border-emerald-500"
+          />
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <select aria-label="สังกัด" value={branchId} onChange={(event) => handleBranchChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุกสังกัด</option>
+              {scopedMasterData.branches.map((item) => <option key={item.id} value={item.id}>{item.branch_name}</option>)}
+            </select>
+            <select aria-label="แผนก" value={departmentId} onChange={(event) => handleDepartmentChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุกแผนก</option>
+              {departmentOptions.map((item) => <option key={item.id} value={item.id}>{item.department_name}</option>)}
+            </select>
+            <select aria-label="ฝ่าย" value={divisionId} onChange={(event) => { setDivisionId(event.target.value); setUnitId(""); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุกฝ่าย</option>
+              {divisionOptions.map((item) => <option key={item.id} value={item.id}>{item.division_name}</option>)}
+            </select>
+            <select aria-label="หน่วย" value={unitId} onChange={(event) => { setUnitId(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุกหน่วย</option>
+              {unitOptions.map((item) => <option key={item.id} value={item.id}>{item.unit_name}</option>)}
+            </select>
+            <select aria-label="Level P" value={positionLevelId} onChange={(event) => { setPositionLevelId(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
+              <option value="">ทุก Level P</option>
+              {scopedMasterData.positionLevels.map((item) => <option key={item.id} value={item.id}>{item.level_code}{item.level_name ? ` - ${item.level_name}` : ""}</option>)}
+            </select>
+            <select
+              aria-label="ประเภทพนักงาน"
               value={
-                employeeView
+                scopedMasterData.employeeStatuses.find(
+                  (item) => String(item.id) === String(employeeStatusId)
+                )?.status_code?.toUpperCase() || ""
               }
-              options={[
-                {
-                  value:
-                    "structure",
+              onChange={(event) => {
+                const selectedCode = event.target.value;
+                const selectedStatus =
+                  scopedMasterData.employeeStatuses.find(
+                    (item) =>
+                      String(item.status_code).toUpperCase() === selectedCode
+                  );
 
-                  label:
-                    "โครงสร้างองค์กร",
-
-                  icon:
-                    <ApartmentOutlined />,
-                },
-                {
-                  value:
-                    "list",
-
-                  label:
-                    "รายชื่อพนักงาน",
-
-                  icon:
-                    <UnorderedListOutlined />,
-                },
-              ]}
-              onChange={(
-                value
-              ) => {
-                setEmployeeView(
-                  value
-                );
+                handleEmployeeStatusChange(selectedStatus?.id || "");
               }}
-            />
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900"
+            >
+              <option value="">พนักงานทุกประเภท</option>
+              {EMPLOYEE_GROUP_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
-
-          {employeeView ===
-          "structure" ? (
-            <EmployeeOrganizationView
-              employees={
-                structureEmployees
-              }
-              loading={
-                structureLoading
-              }
-              deletingId={
-                deletingId
-              }
-
-              canView={
-                canView
-              }
-              canEdit={
-                canEdit
-              }
-              canDelete={
-                canDelete
-              }
-
-              onView={
-                handleView
-              }
-              onEdit={
-                handleEdit
-              }
-              onDelete={
-                handleDelete
-              }
-            />
-          ) : (
-            <EmployeeTable
-              dataSource={
-                employees
-              }
-              loading={
-                loading
-              }
-              deletingId={
-                deletingId
-              }
-
-              page={
-                page
-              }
-              pageSize={
-                pageSize
-              }
-              total={
-                total
-              }
-
-              canView={
-                canView
-              }
-              canEdit={
-                canEdit
-              }
-              canDelete={
-                canDelete
-              }
-
-              onView={
-                handleView
-              }
-              onEdit={
-                handleEdit
-              }
-              onDelete={
-                handleDelete
-              }
-
-              onChange={
-                handleTableChange
-              }
-            />
-          )}
         </div>
-      }
+      ) : null}
+
+      table={isListPage ? (
+        <EmployeeListCard
+          employees={employees}
+          loading={loading}
+          deletingId={deletingId}
+          page={page}
+          total={total}
+          canEdit={canEdit}
+          canDelete={canDelete}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+          onPageChange={setPage}
+        />
+      ) : <EmployeeOverview summary={summary} loading={loading} />}
 
       modal={
         <EmployeeWizardModal

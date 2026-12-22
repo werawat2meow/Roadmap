@@ -8,10 +8,11 @@ const tabs = ['Probation', 'Performance', 'Promote', 'Progression', 'Annual eval
 interface EvaluationTabsProps {
     activeTab: string;
     onTabChange: Dispatch<SetStateAction<string>> | ((tab: string) => void);
+    availableTabs?: string[];
 }
 
 // 2. ปรับตัวฟังก์ชันให้เปิดรับค่า activeTab และ onTabChange จากข้างนอกแทนการสร้างเอง
-export default function EvaluationTabs({ activeTab, onTabChange }: EvaluationTabsProps) {
+export default function EvaluationTabs({ activeTab, onTabChange, availableTabs = tabs }: EvaluationTabsProps) {
     
     // ❌ ลบบรรทัด useState เดิมออกไปแล้ว เพราะเราใช้ค่าจากข้างนอกแทน
 
@@ -24,7 +25,7 @@ export default function EvaluationTabs({ activeTab, onTabChange }: EvaluationTab
                   3. ใช้ space-x-1 แทน space-x-2 เพื่อประหยัดพื้นที่บนหน้าจอเล็ก
                 */}
                 <nav className="mb-px flex space-x-1 overflow-x-auto no-scrollbar py-1 select-none">
-                    {tabs.map((tab) => {
+                    {availableTabs.map((tab) => {
                         const isActive = activeTab === tab;
                         return (
                             <button

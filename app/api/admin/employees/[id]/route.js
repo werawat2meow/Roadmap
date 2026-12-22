@@ -30,6 +30,7 @@ import {
 } from "@/lib/employee/employeeTransaction";
 
 import {requireScopedAccess,} from "@/lib/auth/requireScopedAccess";
+import { getLatestEmployeeResignationReason, recordEmployeeResignation } from "@/lib/employee/employeeStatusChangeHistory";
 
 /* =========================================================
    CONSTANTS
@@ -691,6 +692,9 @@ export async function GET(req,{ params }) {
       );
     }
 
+    const resignationHistory = await getLatestEmployeeResignationReason(id);
+    if (data) data.resignation_reason = resignationHistory?.reason || "";
+
     if (!data) {
       return errorResponse(
         "ไม่พบข้อมูลพนักงาน",
@@ -979,6 +983,10 @@ export async function PATCH(req,{ params }) {
       );
     }
 
+    if (employee.status === "resigned" && (!employee.resignation_date || !cleanText(body.resignation_reason))) {
+      return errorResponse("กรุณาระบุวันที่ทำงานวันสุดท้ายและเหตุผลการลาออก", { status: 400 });
+    }
+
     /* =====================================================
        9. Validate Organization
 
@@ -1177,6 +1185,17 @@ export async function PATCH(req,{ params }) {
             updateError.message,
         }
       );
+    }
+
+    if (employee.status === "resigned") {
+      await recordEmployeeResignation({
+        employeeId: id,
+        oldStatusId: current.employee_status_id,
+        newStatusId: employee.employee_status_id,
+        effectiveDate: employee.resignation_date,
+        reason: body.resignation_reason,
+        actorUserAccountId: guard?.access?.id || null,
+      });
     }
 
     /* =====================================================

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { swalSuccess, swalError } from "../../../components/Swal";
-import { Check, Crown, Banknote, X } from "lucide-react";
+import { Check, Crown, Banknote, FileSearch, FileText, History, X } from "lucide-react";
 import {
   Shield,
   ShieldCheck,
@@ -17,6 +17,7 @@ import {
 type User = {
   id: string;
   name: string;
+  nickname: string;
   email: string;
   role: "Admin" | "Manager" | "Management" | "ยังไม่กำหนด";
   menus: string[];
@@ -38,6 +39,10 @@ const menuIconMap: Record<string, typeof LayoutDashboard> = {
   "Evaluate MGR": ClipboardCheck,
   Settings: Settings,
   Reports: BarChart3,
+  "Employment Contract": FileText,
+  "Evaluation History": History,
+  Checklist: ClipboardCheck,
+  Present: FileSearch,
   Executive: Crown,
   "Send Account": Banknote,
 };
@@ -49,6 +54,10 @@ const menuIconStyles: Record<string, string> = {
   "Evaluate MGR": "text-orange-700",
   Settings: "text-rose-700",
   Reports: "text-blue-700",
+  "Employment Contract": "text-amber-700",
+  "Evaluation History": "text-slate-700",
+  Checklist: "text-emerald-700",
+  Present: "text-indigo-700",
   Executive: "text-violet-700",
   "Send Account": "text-green-700",
 };
@@ -60,6 +69,10 @@ const menuIconBgStyles: Record<string, string> = {
   "Evaluate MGR": "bg-orange-100",
   Settings: "bg-rose-100",
   Reports: "bg-blue-100",
+  "Employment Contract": "bg-amber-100",
+  "Evaluation History": "bg-slate-100",
+  Checklist: "bg-emerald-100",
+  Present: "bg-indigo-100",
   Executive: "bg-violet-100",
   "Send Account": "bg-green-100",
 };
@@ -272,7 +285,9 @@ export default function AccessPermissionsPanel({
     if (!keyword) return users;
 
     return users.filter((user) =>
-      `${user.name} ${user.email}`.toLowerCase().includes(keyword),
+      `${user.name} ${user.nickname} ${user.email}`
+        .toLowerCase()
+        .includes(keyword),
     );
   }, [users, searchText]);
 
@@ -413,6 +428,11 @@ export default function AccessPermissionsPanel({
                       <p className="text-sm font-semibold text-slate-900">
                         {user.name}
                       </p>
+                      {user.nickname && (
+                        <p className="text-xs text-slate-500">
+                          ชื่อเล่น: {user.nickname}
+                        </p>
+                      )}
                       <p className="text-xs text-slate-500">{user.email}</p>
                     </div>
                   </div>

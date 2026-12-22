@@ -73,6 +73,7 @@ type EvaluationFormProps = {
   companyGround?: CategoryData[];
   departmentGround?: CategoryData[];
   employeeLevel?: string;
+  readOnly?: boolean;
   managers?: ManagerUser[];
   formData?: EvaluationFormData;
   onFormChange?: (next: Partial<EvaluationFormData>) => void;
@@ -105,6 +106,7 @@ export default function EvaluationForm({
   companyGround = [],
   departmentGround = [],
   employeeLevel,
+  readOnly = false,
   formData,
   onFormChange,
   showDepartmentWarning,
@@ -374,6 +376,7 @@ departmentWarningText,
         level={selectedLevel}
         rows={companyRows}
         options={companyOptions}
+        readOnly={readOnly}
         onChangeRow={updateCompanyRow}
         onAddRow={addCompanyRow}
         onRemoveRow={removeCompanyRow}
@@ -385,6 +388,7 @@ departmentWarningText,
         level={selectedLevel}
         rows={departmentRows}
         options={departmentOptions}
+        readOnly={readOnly}
         onChangeRow={updateDepartmentRow}
         onAddRow={addDepartmentRow}
         onRemoveRow={removeDepartmentRow}
@@ -399,6 +403,7 @@ departmentWarningText,
         level={selectedLevel}
         rows={expectationRows}
         options={[]}
+        readOnly={readOnly}
         onChangeRow={updateExpectationRow}
         onAddRow={addExpectationRow}
         onRemoveRow={removeExpectationRow}

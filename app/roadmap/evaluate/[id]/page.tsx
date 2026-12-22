@@ -51,6 +51,11 @@ type HistoryRecord = {
   maxScore: number | null;
   currentSalary?: number | null;
   newSalary?: number | null;
+  evaluation_period?: string | null;
+  evaluation_period_continued?: string | null;
+  new_designation?: string | null;
+  new_level?: string | null;
+  special_compensation?: number | null;
   managerComment: string | null;
   evaluationType?: string | null;
   extra_data?: any;
@@ -60,6 +65,18 @@ type HistoryRecord = {
     status?: string;
   }>;
 };
+
+function formatEvaluationMonth(value?: string | null) {
+  if (!value) return "";
+
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month || month < 1 || month > 12) return "";
+
+  return new Intl.DateTimeFormat("th-TH", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+}
 
 export default function EvaluateEmployeePage() {
   const { id } = useParams();
@@ -158,6 +175,18 @@ export default function EvaluateEmployeePage() {
   const [editingEvaluationId, setEditingEvaluationId] = useState<string | null>(
     urlEvaluationId,
   );
+
+  const isPermanentEmployee =
+    employee?.employeeStatusCode?.toUpperCase() === "ACTIVE";
+  const availableEvaluationTabs = isPermanentEmployee
+    ? [
+        "Probation",
+        "Performance",
+        "Promote",
+        "Progression",
+        "Annual evaluation",
+      ]
+    : ["Probation"];
 
   const fetchEvaluationHistory = useCallback(async () => {
     if (!id) return;
@@ -330,6 +359,21 @@ export default function EvaluateEmployeePage() {
           totalScore: record.totalScore ?? prev.totalScore,
           currentSalary: record.currentSalary ?? prev.currentSalary,
           newSalary: record.newSalary ?? prev.newSalary,
+          evaluationPeriod:
+            record.evaluation_period ??
+            extraData.evaluationPeriod ??
+            prev.evaluationPeriod,
+          evaluationPeriodContinued:
+            record.evaluation_period_continued ??
+            extraData.evaluationPeriodContinued ??
+            prev.evaluationPeriodContinued,
+          newDesignation:
+            record.new_designation ?? extraData.newDesignation ?? prev.newDesignation,
+          newLevel: record.new_level ?? extraData.newLevel ?? prev.newLevel,
+          specialCompensation:
+            record.special_compensation ??
+            extraData.specialCompensation ??
+            prev.specialCompensation,
           managerComment: record.managerComment ?? prev.managerComment,
           examScore: record.examScore ?? prev.examScore,
           examMaxScore: record.examMaxScore ?? prev.examMaxScore,
@@ -398,6 +442,89 @@ export default function EvaluateEmployeePage() {
       return same ? prev : updated;
     });
   }, []);
+
+  const getIncidentDateRange = (evaluationPeriod: string) => {
+    const [start, end] = evaluationPeriod.split(" - ").map((value) => value.trim());
+    if (start && end) return { startDate: start, endDate: end };
+
+    const today = new Date();
+    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const toDateString = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    };
+    return {
+      startDate: toDateString(startOfMonth),
+      endDate: toDateString(today),
+    };
+  };
+
+  const mapIncidentDataToDiscipline = (apiResult: any) => {
+    const indexByCode: Record<string, number> = {
+      "91": 0,
+      "92": 1,
+      "93": 2,
+      "94": 3,
+      "warning 1": 4,
+      "warning 2": 5,
+      "last warning": 6,
+      "ลา ป่วย / ลากิจ": 7,
+      "ลาป่วย / ลากิจ": 7,
+    };
+    const disciplineItems = defaultDisciplineData.disciplineItems.map((item) => ({
+      ...item,
+      count: 0,
+      detail: "",
+    }));
+
+    for (const incident of apiResult?.data ?? []) {
+      const code = String(incident?.detail_case_incident ?? "")
+        .trim()
+        .toLowerCase();
+      const index = indexByCode[code];
+      if (index === undefined) continue;
+
+      const detail = String(
+        incident?.topic ??
+          incident?.detail_case_incident_or_discipline ??
+          "",
+      ).trim();
+      const current = disciplineItems[index];
+      disciplineItems[index] = {
+        ...current,
+        count: current.count + Number(incident?.count ?? 0),
+        detail: [current.detail, detail].filter(Boolean).join(", "),
+      };
+    }
+
+    return {
+      ...defaultDisciplineData,
+      disciplineItems,
+    };
+  };
+
+  const fetchEmployeeIncidents = async (
+    employeeCodes: string[],
+    evaluationPeriod: string,
+  ) => {
+    const { startDate, endDate } = getIncidentDateRange(evaluationPeriod);
+    const response = await fetch("/roadmap/api/employee-incidents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        employeeCodes: [...new Set(employeeCodes.filter(Boolean))],
+        startDate,
+        endDate,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.error || "ดึงข้อมูลบทลงโทษไม่สำเร็จ");
+    }
+    return result.data;
+  };
 
   const isUuid = (value: string) =>
     /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(
@@ -579,6 +706,13 @@ export default function EvaluateEmployeePage() {
         }
 
         setEmployee(employeeJson.data);
+        if (
+          employeeJson.data?.employeeStatusCode?.toUpperCase() !== "ACTIVE"
+        ) {
+          setActiveTab("Probation");
+          setFormData((prev) => ({ ...prev, evaluationType: "Probation" }));
+        }
+
         setFormData((prev) => ({
           ...prev,
           currentSalary: employeeJson.data.currentSalary ?? prev.currentSalary,
@@ -684,6 +818,13 @@ export default function EvaluateEmployeePage() {
     return <p className="p-6 text-slate-600">ไม่พบข้อมูลพนักงาน</p>;
   }
 
+  const selectedEvaluation =
+    evaluationHistory.find((record) => record.id === editingEvaluationId) ||
+    evaluationHistory.find((record) => record.id === urlEvaluationId);
+  const evaluationMonth = formatEvaluationMonth(
+    selectedEvaluation?.extra_data?.evaluation_month,
+  );
+
   return (
     <div className="p-4 md:p-8 bg-gray-100 min-h-screen">
       {saveNotification && (
@@ -752,12 +893,19 @@ export default function EvaluateEmployeePage() {
       <div className="mb-6">
         <EvaluationTabs
           activeTab={activeTab}
+          availableTabs={availableEvaluationTabs}
           onTabChange={(nextTab) => {
             setActiveTab(nextTab);
             handleFormChange({ evaluationType: nextTab });
           }}
         />
       </div>
+
+      {evaluationMonth && (
+        <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800">
+          รอบประเมิน: {evaluationMonth}
+        </div>
+      )}
 
       <EmployeeInfoCard
         employee={employee}
@@ -775,7 +923,22 @@ export default function EvaluateEmployeePage() {
         <div className="lg:col-span-2">{renderFormContent()}</div>
         <div>
           <SummarySidebar
-            allFormData={formData}
+            employeeId={employee.id}
+            uploadedBy={evaluatorId}
+            allFormData={{
+              ...formData,
+              employeeCode: employee.employeeCode,
+              employeeCodes: employee.employeeCodes,
+              employeeName: employee.name,
+              nickname: employee.nickName,
+              position: employee.role,
+              company: employee.branch,
+              department: employee.department,
+              division: employee.division,
+              unit: employee.unit,
+              level: employee.level,
+              startDate: employee.hireDate,
+            }}
             evaluationType={activeTab}
             managers={managers}
             selectedManagerIds={selectedManagerIds}
@@ -804,6 +967,7 @@ export default function EvaluateEmployeePage() {
               handleFormChange({ examMaxScore: value })
             }
             onMaxScoreChange={(value) => handleFormChange({ maxScore: value })}
+            onDisciplineChange={(updates) => handleFormChange(updates)}
             onSaveDraft={handleSaveDraft}
             // onSubmit={handleSubmit}
           />

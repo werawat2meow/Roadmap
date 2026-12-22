@@ -78,6 +78,11 @@ export default function EmployeeTable({ employees }: EmployeeTableProps) {
                         <p className="font-medium text-slate-800 whitespace-nowrap text-sm">
                           {employee.name}
                         </p>
+                        {employee.nickName && (
+                          <p className="text-xs text-slate-500">
+                            ชื่อเล่น: {employee.nickName}
+                          </p>
+                        )}
 
                         {employee.probationStatus === "extended" && (
                           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200 whitespace-nowrap">

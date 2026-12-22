@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
-import { FileSearch } from "lucide-react";
+import { FileSearch, FileText, History } from "lucide-react";
 import {
   GanttChartSquare,
   LayoutDashboard,
@@ -25,7 +25,12 @@ const menuItems = [
   { name: "Evaluate HR", href: "/roadmap/evaluate", icon: GanttChartSquare },
   { name: "Evaluate MGR", href: "/roadmap/evaluatemgr", icon: ClipboardCheck },
   { name: "Management", href: "/roadmap/executive", icon: Crown },
+  { name: "Checklist", href: "/roadmap/checklist", icon: ClipboardCheck },
+  { name: "Present", href: "/roadmap/present", icon: FileSearch },
   { name: "Reports", href: "/roadmap/reports", icon: BarChart3 },
+  { name: "Employment Contract", href: "/roadmap/employment-contract", icon: FileText },
+  { name: "Employment Attachments", href: "/roadmap/employment-attachments", icon: FileText, permission: "Employment Contract" },
+  { name: "Evaluation History", href: "/roadmap/evaluation-history", icon: History },
   { name: "Send Account", href: "/roadmap/payroll", icon: Banknote },
   { name: "Settings", href: "/roadmap/settings", icon: Settings },
   { name: "Audit Logs", href: "/roadmap/audit-logs", icon: FileSearch },
@@ -139,7 +144,9 @@ export default function Navbar({
               const isMenuAllowed =
                 item.name === "Main Website" ||
                 isSuperAdmin ||
-                allowedMenus.includes(item.name);
+                allowedMenus.includes(
+                  "permission" in item ? String(item.permission) : item.name,
+                );
 
               return (
                 <li key={item.name} onClick={onLinkClick} className="relative">

@@ -8,6 +8,8 @@ const ALL_ROADMAP_MENUS = [
   "Evaluate MGR",
   "Management",
   "Reports",
+  "Employment Contract",
+  "Evaluation History",
   "Send Account",
   "Settings",
   "Audit Logs",
@@ -77,6 +79,8 @@ export async function requireRoadmapPermission(
   const access = await getCurrentRoadmapAccess();
 
   if (!access.ok) return false;
+
+  if (access.isSuperAdmin) return true;
 
   // ห้ามใช้รหัสพนักงานคนอื่นใน request เพื่อขอผ่านสิทธิ์
   if (access.employeeId !== employeeId) return false;

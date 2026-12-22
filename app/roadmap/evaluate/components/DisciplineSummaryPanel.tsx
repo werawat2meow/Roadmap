@@ -161,6 +161,7 @@ export default function DisciplineSummaryPanel({
       <div>
   {/* 1. แสดงผลแบบ CARD LAYOUT (เฉพาะบนจอมือถือขนาดเล็ก sm:hidden) */}
   <div className="block sm:hidden space-y-3">
+    <button type="button" onClick={() => window.dispatchEvent(new Event("roadmap:open-incident-modal"))} className="w-full rounded-xl bg-gradient-to-b from-amber-300 to-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:from-amber-400 hover:to-orange-600">ตรวจสอบบทลงโทษจากระบบ</button>
     {DISCIPLINE_CODES.map((def, index) => {
       const item = disciplineData.disciplineItems[index];
       if (!item) return null;
@@ -186,10 +187,10 @@ export default function DisciplineSummaryPanel({
             </div>
             <div className="flex items-center gap-2">
               <span className="text-slate-500 shrink-0 w-16">หัวข้อ:</span>
-              <input
-                type="text"
+              <textarea
                 value={item.detail}
                 onChange={(e) => updateDisciplineItem(index, 'detail', e.target.value)}
+                rows={2}
                 placeholder="ระบุรายละเอียด..."
                 className="w-full rounded border border-slate-300 px-2 py-1 text-left text-sm focus:border-blue-500 focus:outline-none"
               />
@@ -209,7 +210,7 @@ export default function DisciplineSummaryPanel({
         <table className="min-w-full text-sm text-center">
           <thead>
             <tr className="bg-blue-600 text-white font-medium">
-              <th className="px-5 py-3 text-left w-[60%]">การลงโทษ / Discipline</th>
+              <th className="px-5 py-3 text-left w-[60%]"><div className="flex items-center justify-between gap-3"><span>การลงโทษ / Discipline</span><button type="button" onClick={() => window.dispatchEvent(new Event("roadmap:open-incident-modal"))} className="rounded-lg bg-gradient-to-b from-amber-300 to-orange-500 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-amber-400 hover:to-orange-600">ตรวจสอบบทลงโทษจากระบบ</button></div></th>
               <th className="px-5 py-3 w-[15%]">จำนวนครั้ง</th>
               <th className="px-5 py-3 w-[10%]">หักคะแนน</th>
               <th className="px-5 py-3 text-right w-[15%] pr-6">คะแนนที่หัก</th>
@@ -238,10 +239,10 @@ export default function DisciplineSummaryPanel({
                       <span className="text-slate-300 text-center">|</span>
                       <div className="flex items-center gap-1.5 w-full">
                         <span className="text-slate-500 shrink-0">หัวข้อ :</span>
-                        <input
-                          type="text"
+                        <textarea
                           value={item.detail}
                           onChange={(e) => updateDisciplineItem(index, 'detail', e.target.value)}
+                          rows={2}
                           placeholder="ระบุรายละเอียดการลงโทษ..."
                           className="w-full flex-1 rounded border border-slate-300 px-2 py-0.5 text-left text-sm focus:border-blue-500 focus:outline-none bg-white shadow-inner font-light"
                         />

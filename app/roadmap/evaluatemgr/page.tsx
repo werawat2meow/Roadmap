@@ -20,6 +20,7 @@ import NominateEmployeeModal from "./components/NominateEmployeeModal";
 import CycleNotificationBanner from "@/app/roadmap/components/CycleNotificationBanner";
 import { useRoadmapCycleSettings } from "@/lib/roadmap/useCycleSettings";
 import { useRoadmapPageLog } from "@/lib/roadmap/useRoadmapPageLog";
+import EmployeeDocumentsButton from "@/app/roadmap/components/EmployeeDocumentsButton";
 
 type SettingsCategory = {
   id: string;
@@ -30,6 +31,15 @@ type SettingsCategory = {
   division_id?: string | null;
   unit_id?: string | null;
   items: { id: string; topic: string; weight: number }[];
+};
+
+type ManagerUser = {
+  id: string;
+  employee_id: string;
+  name: string;
+  email: string;
+  role: string;
+  menus: string[];
 };
 
 type EvaluatemgrRecord = {
@@ -131,6 +141,8 @@ export default function EvaluateMgrPage() {
   const { settings: cycleSettings } = useRoadmapCycleSettings();
   const cycleInfo = getEvaluationCycleInfo(undefined, cycleSettings);
   const [isNominateOpen, setIsNominateOpen] = useState(false);
+  const [hasLateSubmissionAccess, setHasLateSubmissionAccess] =
+    useState(false);
 
   const [pendingEvaluations, setPendingEvaluations] = useState<
     EvaluatemgrRecord[]
@@ -141,6 +153,7 @@ export default function EvaluateMgrPage() {
   const [settingsCategories, setSettingsCategories] = useState<
     SettingsCategory[]
   >([]);
+  const [managers, setManagers] = useState<ManagerUser[]>([]);
   const [formData, setFormData] = useState<EvaluationFormData>(initialFormData);
   const [selectedManagerIds, setSelectedManagerIds] = useState<string[]>([]);
   const [editingEvaluationId, setEditingEvaluationId] = useState<string | null>(
@@ -159,6 +172,30 @@ export default function EvaluateMgrPage() {
   );
   const [compareRecords, setCompareRecords] = useState<EvaluatemgrRecord[]>([]);
   useRoadmapPageLog("Evaluate MGR");
+
+  useEffect(() => {
+    if (!reviewerId) return;
+
+    let cancelled = false;
+    fetch(
+      `/roadmap/api/settings/cycle/exceptions?managerId=${encodeURIComponent(
+        reviewerId,
+      )}`,
+    )
+      .then((response) => response.json())
+      .then((data) => {
+        if (!cancelled) {
+          setHasLateSubmissionAccess(data?.success === true && data.hasAccess === true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setHasLateSubmissionAccess(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewerId]);
 
   const fetchPendingEvaluations = useCallback(async () => {
     if (!reviewerId) return;
@@ -285,6 +322,40 @@ export default function EvaluateMgrPage() {
     loadSettings();
   }, []);
 
+  useEffect(() => {
+    let canceled = false;
+
+    async function loadManagers() {
+      try {
+        const res = await fetch("/roadmap/api/user-access");
+        const data = await res.json();
+
+        if (canceled) return;
+
+        if (!res.ok || !data?.success) {
+          console.error("load managers failed", data);
+          return;
+        }
+
+        const managerUsers = (data.data || []).filter(
+          (user: ManagerUser) => user.role === "Manager",
+        );
+
+        setManagers(managerUsers);
+      } catch (error) {
+        if (!canceled) {
+          console.error("load managers failed", error);
+        }
+      }
+    }
+
+    loadManagers();
+
+    return () => {
+      canceled = true;
+    };
+  }, []);
+
   const companyGround = useMemo(() => {
     if (!employee) return [];
     return settingsCategories.filter(
@@ -317,7 +388,15 @@ export default function EvaluateMgrPage() {
   );
 
   const isCycleEvaluation = selectedFormType !== "Probation";
-  const isFormLocked = isCycleEvaluation && cycleInfo.isManagerLocked;
+  const isLateSubmissionEligible = [
+    "Performance",
+    "Promote",
+    "Progression",
+  ].includes(selectedFormType);
+  const isFormLocked =
+    isCycleEvaluation &&
+    cycleInfo.isManagerLocked &&
+    !(isLateSubmissionEligible && hasLateSubmissionAccess);
 
   const sendEvaluationPayload = async (status: "Draft" | "Submitted") => {
     if (!reviewerId || !selectedEvaluation) return;
@@ -534,6 +613,7 @@ export default function EvaluateMgrPage() {
   const renderForm = () => (
     <EvaluationForm
       formType={selectedFormType}
+      readOnly={isReadOnly}
       employeeLevel={employee?.level}
       companyGround={companyGround}
       departmentGround={departmentGround}
@@ -662,6 +742,12 @@ export default function EvaluateMgrPage() {
             showHistoryButton={false}
           />
 
+          <div className="mb-4 flex justify-end">
+            <EmployeeDocumentsButton
+              employeeId={employee?.id || selectedEvaluation.employee_id}
+            />
+          </div>
+
           {selectedEvaluation?.status === "Returned" &&
             selectedEvaluation.rejection_note && (
               <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
@@ -687,7 +773,7 @@ export default function EvaluateMgrPage() {
             <div>
               <SummarySidebar
                 allFormData={formData}
-                managers={[]}
+                managers={managers}
                 selectedManagerIds={selectedManagerIds}
                 isEditing={Boolean(editingEvaluationId)}
                 isSaving={isSaving}

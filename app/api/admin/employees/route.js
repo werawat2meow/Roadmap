@@ -15,6 +15,7 @@ import {
   mapEmployeeDatabaseError,
 } from "@/lib/employee/employeeTransaction";
 import {requireScopedAccess,} from "@/lib/auth/requireScopedAccess";
+import { recordEmployeeResignation } from "@/lib/employee/employeeStatusChangeHistory";
 import {
   hasEmployeeStatutoryPayload,
   normalizeEmployeeStatutoryPayload,
@@ -29,6 +30,29 @@ const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 const ALL_LIMIT = 5000;
+
+const EMPLOYEE_LIST_SELECT = `
+  id,
+  employee_code,
+  first_name_th,
+  middle_name_th,
+  last_name_th,
+  first_name_en,
+  middle_name_en,
+  last_name_en,
+  nickname_th,
+  employee_photo_url,
+  start_work_date,
+  status,
+  branches:branches!employees_branch_id_fkey (branch_name),
+  departments:departments!employees_department_id_fkey (department_name),
+  position_levels:position_levels!employees_position_level_id_fkey (level_code),
+  employee_statuses:employee_statuses!employees_employee_status_id_fkey (status_name, status_code),
+  user_accounts:user_accounts!user_accounts_employee_id_fkey (
+    id,
+    roles:roles!user_accounts_role_id_fkey (is_system)
+  )
+`;
 
 const ALLOWED_STATUSES = [
   "active",
@@ -922,6 +946,7 @@ async function getEmployeeSummary({
       active: 0,
       inactive: 0,
       probation: 0,
+      regular: 0,
       resigned: 0,
       newThisMonth: 0,
       newThisYear: 0,
@@ -944,6 +969,10 @@ async function getEmployeeSummary({
 
       if (statusCode === "PROBATION") {
         summary.probation += 1;
+      }
+
+      if (statusCode === "ACTIVE") {
+        summary.regular += 1;
       }
 
       if (statusCode === "RESIGNED") {
@@ -1683,6 +1712,16 @@ export async function GET(req) {
       false
     );
 
+    const listView = parseBoolean(
+      searchParams.get("list_view"),
+      false
+    );
+
+    const summaryOnly = parseBoolean(
+      searchParams.get("summary_only"),
+      false
+    );
+
     const page = parsePositiveInteger(
       searchParams.get("page"),
       DEFAULT_PAGE
@@ -1787,6 +1826,13 @@ export async function GET(req) {
       searchParams,
       "status"
     );
+
+    const excludedEmployeeCodes = String(
+      searchParams.get("exclude_employee_codes") || ""
+    )
+      .split(",")
+      .map((code) => code.trim())
+      .filter(Boolean);
 
     const employeeStatusId = getFilterValue(
       searchParams,
@@ -1939,6 +1985,10 @@ export async function GET(req) {
 
       query = query.eq("is_deleted", false);
 
+      for (const employeeCode of excludedEmployeeCodes) {
+        query = query.neq("employee_code", employeeCode);
+      }
+
       if (search) {
         query = query.or(
           [
@@ -2083,6 +2133,49 @@ export async function GET(req) {
       return query;
     };
 
+    if (summaryOnly) {
+      const summary = await getEmployeeSummary({
+        guard,
+        currentEmployeeId,
+        companyId,
+        branchGroupId,
+        branchId,
+        departmentId,
+        divisionId,
+        unitId,
+        positionFamilyId,
+        positionLevelId,
+        positionId,
+        jobId,
+        employeeStatusId,
+        employmentTypeId,
+        status,
+      });
+
+      const total = Number(summary?.total || 0);
+      return successResponse([], {
+        pagination: {
+          page: 1,
+          pageSize: 0,
+          total,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+        meta: {
+          summary: summary || {
+            total: 0,
+            active: 0,
+            inactive: 0,
+            probation: 0,
+            regular: 0,
+            resigned: 0,
+          },
+          summaryOnly: true,
+        },
+      });
+    }
+
     /* =====================================================
        1. LOAD SELF
 
@@ -2097,7 +2190,7 @@ export async function GET(req) {
     if (currentEmployeeId) {
       let selfQuery = supabaseAdmin
         .from("employees")
-        .select(EMPLOYEE_DETAIL_SELECT)
+        .select(listView ? EMPLOYEE_LIST_SELECT : EMPLOYEE_DETAIL_SELECT)
         .eq("id", currentEmployeeId);
 
       selfQuery = applyListFilters(selfQuery);
@@ -2129,7 +2222,7 @@ export async function GET(req) {
     let query = supabaseAdmin
       .from("employees")
       .select(
-        EMPLOYEE_DETAIL_SELECT,
+        listView ? EMPLOYEE_LIST_SELECT : EMPLOYEE_DETAIL_SELECT,
         {
           count: all ? undefined : "exact",
         }
@@ -2608,6 +2701,10 @@ if (
           status: 400,
         }
       );
+    }
+
+    if (employee.status === "resigned" && (!employee.resignation_date || !cleanText(body.resignation_reason))) {
+      return errorResponse("กรุณาระบุวันที่ทำงานวันสุดท้ายและเหตุผลการลาออก", { status: 400 });
     }
 
     /* -----------------------------------------------------
@@ -3393,6 +3490,17 @@ if (
             ),
         }
       );
+    }
+
+    if (employee.status === "resigned") {
+      await recordEmployeeResignation({
+        employeeId: result?.data?.employee?.id,
+        oldStatusId: null,
+        newStatusId: employee.employee_status_id,
+        effectiveDate: employee.resignation_date,
+        reason: body.resignation_reason,
+        actorUserAccountId: guard?.access?.id || null,
+      });
     }
 
     /* -----------------------------------------------------

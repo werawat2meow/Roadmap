@@ -7,6 +7,7 @@ type Employee = {
   id: string;
   employeeCode: string;
   name: string;
+  nickname: string;
   department: string;
   role: string;
 };
@@ -17,6 +18,22 @@ type Props = {
   reviewerId: string;
   onSuccess: () => void;
 };
+
+const THAI_MONTHS = Array.from({ length: 12 }, (_, index) =>
+  new Intl.DateTimeFormat("th-TH", { month: "long" }).format(
+    new Date(2020, index, 1),
+  ),
+);
+
+const EVALUATION_YEARS = (() => {
+  const currentYear = new Date().getFullYear() + 543;
+  return Array.from({ length: 3 }, (_, index) => currentYear - 1 + index);
+})();
+
+function getDefaultEvaluationMonth() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export default function NominateEmployeeModal({
   isOpen,
@@ -30,6 +47,9 @@ export default function NominateEmployeeModal({
   const [evaluationType, setEvaluationType] = useState<
     "Promote" | "Performance" | "Progression" | "Annual evaluation"
   >("Performance");
+  const [evaluationMonth, setEvaluationMonth] = useState(
+    getDefaultEvaluationMonth,
+  );
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,6 +88,7 @@ export default function NominateEmployeeModal({
     const searchableText = [
       emp.employeeCode,
       emp.name,
+      emp.nickname,
       emp.department,
       emp.role,
     ]
@@ -81,6 +102,11 @@ export default function NominateEmployeeModal({
     e.preventDefault();
     if (!selectedEmployeeId) {
       setError("กรุณาเลือกพนักงานที่จะส่งชื่อ");
+      return;
+    }
+
+    if (!evaluationMonth) {
+      setError("กรุณาเลือกเดือนที่ต้องการประเมิน");
       return;
     }
 
@@ -98,6 +124,7 @@ export default function NominateEmployeeModal({
         extra_data: {
           nominated_at: new Date().toISOString(),
           nomination_note: note,
+          evaluation_month: evaluationMonth,
         },
       };
 
@@ -178,6 +205,9 @@ export default function NominateEmployeeModal({
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                     <span className="font-bold">เลือกแล้ว:</span>{" "}
                     {selectedEmployee.employeeCode} - {selectedEmployee.name}
+                    {selectedEmployee.nickname
+                      ? ` (ชื่อเล่น: ${selectedEmployee.nickname})`
+                      : ""}
                   </div>
                 )}
 
@@ -205,6 +235,11 @@ export default function NominateEmployeeModal({
                             <p className="text-sm font-bold text-slate-800">
                               {emp.employeeCode} - {emp.name}
                             </p>
+                            {emp.nickname && (
+                              <p className="mt-0.5 text-xs text-slate-500">
+                                ชื่อเล่น: {emp.nickname}
+                              </p>
+                            )}
                             <p className="mt-1 text-xs text-slate-500">
                               {emp.department || "-"} / {emp.role || "-"}
                             </p>
@@ -235,23 +270,75 @@ export default function NominateEmployeeModal({
               ประเภทการประเมิน *
             </label>
             <div className="grid grid-cols-3 gap-2">
-              {(["Promote", "Performance", "Progression", "Annual evaluation"] as const).map(
-                (type) => (
-                  <button
-                    type="button"
-                    key={type}
-                    onClick={() => setEvaluationType(type)}
-                    className={`cursor-pointer  rounded-2xl border py-2.5 text-xs font-bold transition-all ${
-                      evaluationType === type
-                        ? "border-blue-600 bg-blue-50 text-blue-700 shadow-sm"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ),
-              )}
+              {(
+                [
+                  "Promote",
+                  "Performance",
+                  "Progression",
+                  "Annual evaluation",
+                ] as const
+              ).map((type) => (
+                <button
+                  type="button"
+                  key={type}
+                  onClick={() => setEvaluationType(type)}
+                  className={`cursor-pointer  rounded-2xl border py-2.5 text-xs font-bold transition-all ${
+                    evaluationType === type
+                      ? "border-blue-600 bg-blue-50 text-blue-700 shadow-sm"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {type}
+                </button>
+              ))}
             </div>
+          </div>
+
+          <div>
+            <label className="block tesxt-xs font-bold text-slate-700 uppercase mb-1">
+              เดือนที่ต้องการประเมิน
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={evaluationMonth.split("-")[1] || ""}
+                onChange={(e) => {
+                  const year = evaluationMonth.split("-")[0];
+                  setEvaluationMonth(`${year}-${e.target.value}`);
+                }}
+                required
+                className="w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+              >
+                {THAI_MONTHS.map((month, index) => (
+                  <option
+                    key={index + 1}
+                    value={String(index + 1).padStart(2, "0")}
+                  >
+                    {month}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={
+                  evaluationMonth.split("-")[0]
+                    ? Number(evaluationMonth.split("-")[0]) + 543
+                    : ""
+                }
+                onChange={(e) => {
+                  const month = evaluationMonth.split("-")[1];
+                  setEvaluationMonth(`${Number(e.target.value) - 543}-${month}`);
+                }}
+                required
+                className="w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+              >
+                {EVALUATION_YEARS.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-1 text-xs text-slate-400">เลือกเดือนที่ต้องการนำพนักงานเข้าสู่รอบประเมิน</p>
           </div>
 
           <div>

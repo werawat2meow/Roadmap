@@ -72,9 +72,23 @@ export async function GET(
     if (!authorization.ok) return authorization.response;
 
     const signers = await getContractSigners(id);
+    const { data: application, error: applicationError } = await supabaseAdmin
+      .from("recruit_job_applications")
+      .select("first_name,last_name,contract_signer_id,employer_signature_type")
+      .eq("id", id)
+      .maybeSingle();
+    if (applicationError) {
+      return contractErrorResponse("DATABASE_ERROR", "ไม่สามารถอ่านข้อมูลผู้ลงนามที่บันทึกไว้ได้", 500);
+    }
 
     return NextResponse.json(
-      { data: signers },
+      {
+        data: signers,
+        employeeId: authorization.scope.employee_id,
+        currentSignerId: application?.contract_signer_id ?? null,
+        currentEmployerSignatureType: application?.employer_signature_type ?? null,
+        employeeName: [application?.first_name, application?.last_name].filter(Boolean).join(" "),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

@@ -12,7 +12,10 @@ export interface Roadmap {
 export interface Employee {
   id: string;
   employeeCode: string;
+  employeeCodes?: string[];
+  legacyCodes?: string[];
   name: string;
+  nickName?: string;
   firstNameEn?: string;
   lastNameEn?: string;
   avatar: string;
@@ -27,6 +30,8 @@ export interface Employee {
   role: string;
   level?: string;
   status: EmployeeStatus;
+  employeeStatusCode?: string | null;
+  employeeStatusName?: string | null;
   hireDate?: string;
   probationStatus?: string | null;
   probationEndDate?: string | null;

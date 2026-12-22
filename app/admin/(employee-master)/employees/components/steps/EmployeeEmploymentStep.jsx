@@ -6,6 +6,7 @@ import {
   DatePicker,
   Divider,
   Form,
+  Input,
   InputNumber,
   Row,
   Select,
@@ -348,6 +349,22 @@ export default function EmployeeEmploymentStep({
             />
           </Form.Item>
         </Col>
+
+        {status === "resigned" && (
+          <Col xs={24} md={8}>
+            <Form.Item
+              label="เหตุผลการลาออก (Reason)"
+              name="resignation_reason"
+              rules={[{
+                required: true,
+                whitespace: true,
+                message: "กรุณาระบุเหตุผลการลาออก",
+              }]}
+            >
+              <Input.TextArea rows={1} disabled={disabled} placeholder="ระบุเหตุผลการลาออก" />
+            </Form.Item>
+          </Col>
+        )}
       </Row>
 
       <Divider

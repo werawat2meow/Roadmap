@@ -511,6 +511,31 @@ export default function EmployeeListCard({
             <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
               {employeeForms.map((form) => {
                 const Icon = form.comingSoon ? Ban : form.icon;
+                if (form.key === "employment-contract-119" && formEmployee?.id) {
+                  const href = `/admin/employees/forms/contract-119?employeeId=${encodeURIComponent(formEmployee.id)}`;
+                  return (
+                    <a
+                      key={form.key}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={form.title}
+                      className={`group relative flex min-h-24 items-center gap-2 rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-3 py-4 text-left !text-white shadow-[0_8px_0_rgba(15,23,42,0.16),0_16px_24px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 cursor-pointer hover:-translate-y-1 active:translate-y-1`}
+                    >
+                      <span className="pointer-events-none absolute inset-1 rounded-full border border-white/20" />
+                      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-inner shadow-white/20">
+                        <Icon size={19} />
+                      </span>
+                      <span className="relative min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold !text-white">{form.shortTitle || form.title}</span>
+                        <span className="mt-0.5 block truncate text-[11px] !text-white/80">{form.description}</span>
+                      </span>
+                      <span className="relative shrink-0 rounded-full border border-white/25 bg-white/15 px-3 py-2 text-xs font-bold !text-white shadow-inner shadow-white/10 transition group-hover:bg-white/25">
+                        กดที่นี่ ›
+                      </span>
+                    </a>
+                  );
+                }
                 return (
                   <button
                     key={form.key}

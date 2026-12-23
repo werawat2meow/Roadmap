@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
     const urgent = searchParams.get("urgent");
     const departmentId = searchParams.get("department_id");
     
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "Asia/Bangkok",
+    });
 
     let query = supabase
       .from("v_recruit_job_open_detail")

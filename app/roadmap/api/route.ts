@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     ];
     const { data: employees, error: employeeError } = await supabaseAdmin
       .from("employees")
-      .select("id, branches(branch_name)")
+      .select("id, branches!employees_branch_id_fkey(branch_name)")
       .in("id", employeeIds);
 
     if (employeeError) throw employeeError;

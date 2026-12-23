@@ -91,6 +91,7 @@ const initial = {
   bank_account_no: "",
   start_work_date: "",
   branch_id: "",
+  work_branch_id: "",
   department_id: "",
   division_id: "",
   unit_id: "",
@@ -338,6 +339,7 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...form,
+            work_branch_id: form.work_branch_id || form.branch_id,
             ...(contractMode ? { contract_119: true, employee_code: undefined } : {}),
             middle_name_th: contractMode ? form.middle_name_th : undefined,
             middle_name_en: contractMode ? form.middle_name_en : undefined,
@@ -428,29 +430,83 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
     key: string,
     required = false,
     onValueChange?: (value: string) => void,
-  ) => (
-    <label className="block text-sm font-semibold text-slate-900">
-      {label}
-      {required && <span className="text-red-500"> *</span>}
-      <select
-        required={required}
-        value={String(form[name] ?? "")}
-        onChange={(event) => {
-          const value = event.target.value;
-          change(name, value);
-          onValueChange?.(value);
-        }}
-        className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-      >
-        <option value="">เลือก{label}</option>
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {String(item[key] || item.level_name || item.level_code || "")}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  ) => {
+    const selectedValue =
+      name === "work_branch_id"
+        ? String(form.work_branch_id || form.branch_id || "")
+        : String(form[name] ?? "");
+
+    if (name === "work_branch_id") {
+      const options = [
+        ...(form.work_branch_id &&
+        !items.some((item) => item.id === form.work_branch_id)
+          ? [
+              {
+                value: form.work_branch_id,
+                label: "สถานที่เดิม (อยู่นอกตัวเลือก)",
+                disabled: true,
+              },
+            ]
+          : []),
+        ...items.map((item) => ({
+          value: item.id,
+          label: String(item[key] || item.level_name || item.level_code || ""),
+        })),
+      ];
+
+      return (
+        <label className="block text-sm font-semibold text-slate-900">
+          {label}
+          {required && <span className="text-red-500"> *</span>}
+          <Select
+            showSearch
+            allowClear
+            value={selectedValue || undefined}
+            placeholder="ตามสังกัด"
+            optionFilterProp="label"
+            filterOption={(input, option) =>
+              String(option?.label || "")
+                .toLowerCase()
+                .includes(input.toLowerCase())
+            }
+            onChange={(value) => {
+              const nextValue = value || "";
+              change(name, nextValue);
+              onValueChange?.(nextValue);
+            }}
+            options={options}
+            size="large"
+            className="!mt-2 !h-12 !w-full"
+            style={{ width: "100%", height: "48px" }}
+          />
+        </label>
+      );
+    }
+
+    return (
+      <label className="block text-sm font-semibold text-slate-900">
+        {label}
+        {required && <span className="text-red-500"> *</span>}
+        <select
+          required={required}
+          value={selectedValue}
+          onChange={(event) => {
+            const value = event.target.value;
+            change(name, value);
+            onValueChange?.(value);
+          }}
+          className="mt-2 h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+        >
+          <option value="">{"เลือก" + label}</option>
+          {items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {String(item[key] || item.level_name || item.level_code || "")}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
+  };
 
   return (
     <main className="min-h-screen bg-[#F9F5F2] px-4 py-8 text-slate-950 sm:px-8">
@@ -1028,6 +1084,12 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
                   levels,
                   "level_code",
                   true,
+                )}
+                {select(
+                  "สถานที่ทำงานจริง",
+                  "work_branch_id",
+                  lists.branches || [],
+                  "branch_name",
                 )}
                 {form.position_id === "__new__" && (
                   <div className="lg:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">

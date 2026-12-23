@@ -150,7 +150,7 @@ export async function GET(req: Request) {
       last_name_th,
       nick_name,
       hire_date,
-      branches(branch_name),
+      branches!employees_branch_id_fkey(branch_name),
       departments(department_name),
       divisions(division_name),
       units(unit_name),

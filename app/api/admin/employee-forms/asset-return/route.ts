@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { mainAssetRows } from "./assetRows";
+import { assetSections, signatureSlots, type AssetValues } from "./assetRows";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { PDFDocument, rgb } from "pdf-lib";
+import { PDFDocument, rgb, type PDFPage, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
@@ -36,7 +36,7 @@ async function getEmployee(employeeId: string) {
   const { data, error } = await supabaseAdmin
     .from("employees")
     .select(
-      "id,employee_code,first_name_th,middle_name_th,last_name_th,first_name_en,last_name_en,nickname_th,citizen_id,mobile_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,start_work_date,hire_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_status_id,is_deleted",
+      "id,employee_code,first_name_th,middle_name_th,last_name_th,first_name_en,last_name_en,nickname_th,nick_name,start_work_date,hire_date,resignation_date,termination_date,company_id,branch_group_id,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_status_id,is_deleted",
     )
     .eq("id", employeeId)
     .eq("is_deleted", false)
@@ -80,24 +80,14 @@ async function getEmployeeView(employee: Record<string, unknown>) {
   };
 }
 
-function drawValue(
-  page: any,
-  font: any,
-  value: unknown,
-  x: number,
-  y: number,
-  width = 180,
-  size = 10,
-) {
-  const content = text(value);
+function drawValue(page: PDFPage, font: PDFFont, value: unknown, x: number, y: number, width: number, size = 10) {
+  const content = text(value).replace(/\s+/g, " ");
   if (!content) return;
-  page.drawText(content.slice(0, 120), {
-    x,
-    y,
-    size,
-    font,
+  const measured = font.widthOfTextAtSize(content, size);
+  const scale = Math.min(1, width / measured);
+  page.drawText(content, {
+    font, size: size * scale, x: x + (width - measured * scale) / 2, y,
     color: rgb(0.04, 0.25, 0.65),
-    maxWidth: width,
   });
 }
 
@@ -180,66 +170,34 @@ export async function POST(request: Request) {
     const fontBytes = await readFile(
       path.join(process.cwd(), "public", "fonts", "BaiJamjuree-Regular.ttf"),
     );
-    const font = await pdf.embedFont(fontBytes);
-    const page = pdf.getPages()[0];
+    const font = await pdf.embedFont(fontBytes, { subset: true });
+    const pages = pdf.getPages();
+    const page = pages[0];
     const form = body.form || {};
+    pdf.setTitle("แบบฟอร์มการรับ - คืนทรัพย์สินของพนักงาน");
 
-    // AssetForm.pdf has fixed fields in the header. Keep the template title
-    // untouched and write only inside the dotted employee-information lines.
-    const documentDate = text(form.documentDate).replace(
-      /^(\d{4})-(\d{2})-(\d{2})$/,
-      "$3-$2-$1",
-    );
-    drawValue(page, font, documentDate, 430, 785, 110, 9);
-    drawValue(page, font, employeeView?.full_name, 66, 714, 135, 7);
-    const nickname = text(employeeView?.nickname_th);
-    if (nickname) {
-      // Include contextual Thai tone marks with their zero advance width.
-      const nicknameFont = await pdf.embedFont(fontBytes, { subset: true });
-      drawValue(page, nicknameFont, nickname, 225, 714, 38, 7);
-    }
-    drawValue(page, font, employeeView?.position_name, 294, 714, 98, 7);
-    drawValue(
-      page,
-      font,
-      employeeView?.branch_name || employeeView?.department_name,
-      415,
-      714,
-      75,
-      7,
-    );
-    drawValue(page, font, employeeView?.level_code, 511, 714, 62, 7);
-    drawValue(page, font, employeeView?.employee_code, 76, 687, 48, 7);
-    const startWorkDate = formatDateDMY(employeeView?.start_work_date);
-    drawValue(page, font, startWorkDate, 173, 687, 120, 7);
+    drawValue(page, font, employeeView.full_name, 101, 702, 149);
+    drawValue(page, font, employeeView.nickname_th || employeeView.nick_name, 302, 702, 54);
+    drawValue(page, font, employeeView.position_name, 415, 702, 132);
+    drawValue(page, font, employeeView.department_name, 82, 683, 172);
+    drawValue(page, font, employeeView.branch_name, 296, 683, 80);
+    drawValue(page, font, employeeView.employee_code, 122, 664, 79);
+    drawValue(page, font, formatDateDMY(employeeView.start_work_date || employeeView.hire_date), 296, 664, 65);
+    const endDate = form.endDate ?? employeeView.resignation_date ?? employeeView.termination_date;
+    drawValue(page, font, formatDateDMY(endDate), 432, 664, 114);
 
-    const rows = Array.isArray(form.assets) ? form.assets : [];
-    rows.forEach((row: Record<string, unknown>) => {
-      const y = mainAssetRows.get(text(row.label));
-      if (y === undefined) return;
-      drawValue(page, font, row.detail, 185, y, 118, 5.5);
-      drawValue(page, font, row.received, 315, y, 68, 6);
-      drawValue(page, font, row.returned, 396, y, 76, 6);
-      drawValue(page, font, row.recipient, 482, y, 96, 5.5);
+    assetSections.forEach(({ page, rows }, sectionIndex) => {
+      rows.forEach(({ slots, y }, rowIndex) => {
+        const values: AssetValues = form.assets?.[sectionIndex]?.[rowIndex] ?? {};
+        for (const { key, x, width } of [...slots, ...signatureSlots]) {
+          drawValue(pages[page], font, values[key], x, y + 1.5, width, 9);
+        }
+      });
     });
 
-    const staffRowY = [115, 94, 73];
-    const staffRows = Array.isArray(form.staffAssets)
-      ? form.staffAssets.slice(0, staffRowY.length)
-      : [];
-    staffRows.forEach((row: Record<string, unknown>, index: number) => {
-      const y = staffRowY[index];
-      drawValue(page, font, row.detail, 185, y, 118, 5.5);
-      drawValue(page, font, row.received, 315, y, 68, 6);
-      drawValue(page, font, row.returned, 396, y, 76, 6);
-      drawValue(page, font, row.recipient, 482, y, 96, 5.5);
-    });
-
-    // The summary line is below the Staff Asset table. Keep these values out
-    // of the Staff Asset rows; the template has no separate issuer field there.
-    drawValue(page, font, form.expenseItemCount, 215, 50, 85, 7);
-    drawValue(page, font, form.expenseAmount, 315, 50, 95, 7);
-    drawValue(page, font, form.inspectorName, 450, 50, 120, 7);
+    drawValue(pages[1], font, form.expenseItemCount, 249, 148, 19);
+    drawValue(pages[1], font, form.expenseAmount, 361, 148, 35);
+    drawValue(pages[1], font, form.inspectorName, 495, 148, 57);
 
     const bytes = await pdf.save();
     return new Response(Buffer.from(bytes), {

@@ -192,7 +192,7 @@ export async function GET() {
       ? await supabaseAdmin
           .from("employees")
           .select(
-            "id,employee_code,first_name_th,last_name_th,nick_name,employee_photo_url,department_id,division_id,unit_id,branch_id,hire_date,position_level_id,position_levels(level_code,level_name),branches(branch_code,branch_name),divisions(division_name),units(unit_name),positions(position_name,position_level_mappings(is_default,position_levels(level_code,level_name)))",
+            "id,employee_code,first_name_th,last_name_th,nick_name,employee_photo_url,department_id,division_id,unit_id,branch_id,hire_date,position_level_id,position_levels(level_code,level_name),branches!employees_branch_id_fkey(branch_code,branch_name),divisions(division_name),units(unit_name),positions(position_name,position_level_mappings(is_default,position_levels(level_code,level_name)))",
           )
           .in("id", employeeIds)
       : { data: [], error: null };

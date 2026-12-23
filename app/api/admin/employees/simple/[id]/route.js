@@ -7,7 +7,7 @@ import {
   reserveEmployeeCode,
 } from "@/lib/employee/employeeCodeGenerator";
 import { getLatestEmployeeResignationReason, recordEmployeeResignation } from "@/lib/employee/employeeStatusChangeHistory";
-import { normalizeCitizenId, normalizeCompensationComponents, saveCompensationComponents } from "@/lib/employee/createSimpleEmployee";
+import { canSelectWorkBranch, normalizeCitizenId, normalizeCompensationComponents, saveCompensationComponents } from "@/lib/employee/createSimpleEmployee";
 
 const value = (input) => String(input ?? "").trim();
 const nullable = (input) => value(input) || null;
@@ -124,6 +124,12 @@ export async function PATCH(request, { params }) {
     const target = { company_id: branch.company_id, branch_id: branch.id,
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id) };
     if (!guard.canAccessEmployee(target)) return fail("ไม่มีสิทธิ์ย้ายพนักงานไปหน่วยงานนี้", 403);
+    const updateWorkBranch = Object.hasOwn(body, "work_branch_id");
+    const workBranchId = nullable(body.work_branch_id) || branch.id;
+    if (updateWorkBranch && workBranchId !== branch.id && workBranchId !== current.work_branch_id &&
+        !(await canSelectWorkBranch(workBranchId))) {
+      return fail("ไม่พบสถานที่ทำงานจริงหรือไม่มีสิทธิ์เลือก", 403);
+    }
     if (false) {
     const { data: link, error: linkError } = await supabaseAdmin.from("branch_departments")
       .select("id").eq("branch_id", branch.id).eq("department_id", department.id).maybeSingle();
@@ -267,6 +273,7 @@ export async function PATCH(request, { params }) {
         start_work_date: value(body.start_work_date), hire_date: value(body.start_work_date),
       }),
       company_id: branch.company_id, branch_group_id: branch.group_id, branch_id: branch.id,
+      ...(updateWorkBranch ? { work_branch_id: workBranchId } : {}),
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id),
       position_id: position.id, position_family_id: position.position_family_id,
       job_id: position.job_id, position_level_id: level.id,

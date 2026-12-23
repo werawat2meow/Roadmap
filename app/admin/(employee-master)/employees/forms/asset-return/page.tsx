@@ -1,49 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Dispatch, SetStateAction } from "react";
 import { X } from "lucide-react";
-import { mainAssetRows } from "@/app/api/admin/employee-forms/asset-return/assetRows";
+import { assetSections, signatureSlots, type AssetField, type AssetValues } from "@/app/api/admin/employee-forms/asset-return/assetRows";
 
-type AssetRow = {
-  label: string;
-  detail: string;
-  received: string;
-  returned: string;
-  recipient: string;
+const fieldLabels: Record<AssetField, string> = {
+  quantity: "จำนวน", size: "Size", hats: "จำนวนหมวก", color: "สี", detail: "รายละเอียด",
+  received: "ลงชื่อรับ", returned: "ลงชื่อคืน", recipient: "ชื่อผู้รับคืน",
 };
-
-const MAIN_ASSET_LABELS = Array.from(mainAssetRows.keys());
-
-const STAFF_ASSET_LABELS = [
-  "โทรศัพท์มือถือ / แท็บเล็ต Mobile Phone / Tablet",
-  "วิทยุสื่อสาร / Walkie Talkie",
-  "อื่นๆ / Other",
-];
-
-const emptyRow = (label: string): AssetRow => ({ label, detail: "", received: "", returned: "", recipient: "" });
-
-function AssetRowEditor({
-  row,
-  index,
-  onChange,
-}: {
-  row: AssetRow;
-  index: number;
-  onChange: (index: number, key: keyof AssetRow, value: string) => void;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
-      <p className="mb-2 text-xs font-bold text-slate-700">{index + 1}. {row.label || "แถวว่างในแบบฟอร์ม"}</p>
-      <div className="grid gap-2 sm:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
-        <input placeholder="ข้อมูล/จำนวน/Size" value={row.detail} onChange={(event) => onChange(index, "detail", event.target.value)} className="cursor-text rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-        <input placeholder="ลงชื่อรับ" value={row.received} onChange={(event) => onChange(index, "received", event.target.value)} className="cursor-text rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-        <input placeholder="ลงชื่อคืน" value={row.returned} onChange={(event) => onChange(index, "returned", event.target.value)} className="cursor-text rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-        <input placeholder="ชื่อผู้รับคืน" value={row.recipient} onChange={(event) => onChange(index, "recipient", event.target.value)} className="cursor-text rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" />
-      </div>
-    </div>
-  );
-}
 
 export default function AssetReturnFormPage() { return <AssetReturnForm />; }
 
@@ -53,15 +17,13 @@ export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedE
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [documentDate, setDocumentDate] = useState(new Date().toISOString().slice(0, 10));
-  const [issuerName, setIssuerName] = useState("");
-  const [receiverName, setReceiverName] = useState("");
-  const [assets, setAssets] = useState<AssetRow[]>(MAIN_ASSET_LABELS.map(emptyRow));
-  const [staffAssets, setStaffAssets] = useState<AssetRow[]>(STAFF_ASSET_LABELS.map(emptyRow));
+  const [endDate, setEndDate] = useState("");
+  const [assets, setAssets] = useState<AssetValues[][]>(() =>
+    assetSections.map(({ rows }) => rows.map(() => ({})))
+  );
   const [expenseItemCount, setExpenseItemCount] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
   const [inspectorName, setInspectorName] = useState("");
-  const [note, setNote] = useState("");
   const [pdfUrl, setPdfUrl] = useState("");
   const [generating, setGenerating] = useState(false);
   const modalSnapshotRef = useRef<any>(null);
@@ -74,7 +36,7 @@ export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedE
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.error || "โหลดข้อมูลไม่สำเร็จ");
         setEmployee(result.data);
-        setReceiverName(result.data.full_name || "");
+        setEndDate((result.data.resignation_date || result.data.termination_date || "").slice(0, 10));
         if (initial) restoreFormState(initial);
         if (onSelect) setModalOpen(true);
       })
@@ -89,31 +51,21 @@ export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedE
   const employeeSubtitle = useMemo(() => employee ? [employee.employee_code, employee.position_name, employee.department_name].filter(Boolean).join(" · ") : "", [employee]);
 
   function currentFormState() {
-    return { documentDate, issuerName, receiverName, assets, staffAssets, expenseItemCount, expenseAmount, inspectorName, note };
+    return { endDate, assets, expenseItemCount, expenseAmount, inspectorName };
   }
 
   function restoreFormState(snapshot: any) {
-    setDocumentDate(snapshot.documentDate);
-    setIssuerName(snapshot.issuerName);
-    setReceiverName(snapshot.receiverName);
-    setAssets(snapshot.assets);
-    setStaffAssets(snapshot.staffAssets);
+    if (typeof snapshot.endDate === "string") setEndDate(snapshot.endDate);
+    setAssets(assetSections.map(({ rows }, section) =>
+      rows.map((_, index) => snapshot.assets?.[section]?.[index] ?? {})
+    ));
     setExpenseItemCount(snapshot.expenseItemCount);
     setExpenseAmount(snapshot.expenseAmount);
     setInspectorName(snapshot.inspectorName);
-    setNote(snapshot.note);
   }
 
   function openFormModal() {
     modalSnapshotRef.current = currentFormState();
-    const employeeFullName = employee?.full_name || "";
-    if (employeeFullName) {
-      setAssets((current) => current.map((row) => ({
-        ...row,
-        received: row.label ? row.received || employeeFullName : row.received,
-        returned: row.label ? row.returned || employeeFullName : row.returned,
-      })));
-    }
     setModalOpen(true);
   }
 
@@ -123,8 +75,10 @@ export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedE
     setModalOpen(false);
   }
 
-  function updateRows(setter: Dispatch<SetStateAction<AssetRow[]>>, index: number, key: keyof AssetRow, value: string) {
-    setter((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
+  function updateRow(section: number, index: number, key: AssetField, value: string) {
+    setAssets(current => current.map((rows, i) => i !== section ? rows :
+      rows.map((row, j) => j !== index ? row : { ...row, [key]: value })
+    ));
   }
 
   async function createPdf() {
@@ -171,11 +125,43 @@ export function AssetReturnForm({ fixedEmployeeId, onSelect, initial }: { fixedE
         <div className="my-4 max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-[2rem] border border-white/70 bg-gradient-to-br from-white via-white to-emerald-50/70 shadow-[0_30px_80px_rgba(15,23,42,0.4)]">
           <div className="sticky top-0 z-10 flex items-start justify-between border-b border-emerald-100 bg-gradient-to-r from-white via-white to-emerald-50 p-6"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600">Asset Form</p><h2 id="asset-form-modal-title" className="mt-1 text-xl font-black">กรอกข้อมูลตามช่องใน PDF</h2><p className="mt-1 text-sm text-slate-500">รายการด้านล่างจัดตามตารางใน AssetForm.pdf และไม่บันทึกลง Database</p></div><button type="button" onClick={cancelFormModal} className="cursor-pointer rounded-xl p-2 text-slate-400 hover:bg-white hover:text-slate-700" aria-label="ปิด"><X size={21} /></button></div>
           <div className="space-y-5 p-6">
-            <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3"><label className="text-sm font-semibold">วันที่เอกสาร<input type="date" value={documentDate} onChange={(event) => setDocumentDate(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ผู้ส่งมอบ<input value={issuerName} onChange={(event) => setIssuerName(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ผู้รับ / ผู้คืน<input value={receiverName} onChange={(event) => setReceiverName(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label></div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 font-black">ทรัพย์สินตามรายการใน PDF</h3><div className="space-y-2">{assets.map((row, index) => <AssetRowEditor key={row.label} row={row} index={index} onChange={(rowIndex, key, value) => updateRows(setAssets, rowIndex, key, value)} />)}</div></div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4"><h3 className="mb-3 font-black">ทรัพย์สินของพนักงาน / Staff Asset</h3><div className="space-y-2">{staffAssets.map((row, index) => <AssetRowEditor key={row.label} row={row} index={index} onChange={(rowIndex, key, value) => updateRows(setStaffAssets, rowIndex, key, value)} />)}</div></div>
+            <label className="block text-sm font-semibold">วันที่สิ้นสุด
+              <input type="date" value={endDate} onChange={event => setEndDate(event.target.value)}
+                className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2.5 sm:w-64" />
+            </label>
+            {assetSections.map(({ title, rows }, section) => (
+              <section key={title} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <h3 className="mb-3 font-black">{title}</h3>
+                {rows.map(({ label, slots }, index) => (
+                  <fieldset key={label} className="mb-3 rounded-xl border border-slate-200 p-3">
+                    <legend className="px-1 text-sm font-bold">{index + 1}. {label}</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                      {[...slots, ...signatureSlots].map(({ key }) => {
+                        const props = {
+                          value: assets[section][index][key] ?? "",
+                          className: "mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm font-normal outline-none focus:border-emerald-500",
+                          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+                            updateRow(section, index, key, event.target.value),
+                        };
+                        return (
+                          <label key={key} className="min-w-0 flex-1 text-xs font-semibold">
+                            {fieldLabels[key]}
+                            {key === "color" ? (
+                              <select {...props}>
+                                <option value="">เลือกสี</option>
+                                <option>สีน้ำเงิน</option>
+                                <option>สีครีม</option>
+                              </select>
+                            ) : <input {...props} inputMode={key === "quantity" || key === "hats" ? "numeric" : "text"} />}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ))}
+              </section>
+            ))}
             <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-3"><label className="text-sm font-semibold">จำนวนรายการค่าใช้จ่าย<input value={expenseItemCount} onChange={(event) => setExpenseItemCount(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ยอดเงิน<input value={expenseAmount} onChange={(event) => setExpenseAmount(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label><label className="text-sm font-semibold">ลงชื่อผู้ตรวจสอบ<input value={inspectorName} onChange={(event) => setInspectorName(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label></div>
-            <label className="block text-sm font-semibold">หมายเหตุเพิ่มเติม<textarea value={note} onChange={(event) => setNote(event.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-slate-200 px-3 py-2.5" /></label>
           </div>
           <div className="sticky bottom-0 flex justify-end gap-3 border-t border-emerald-100 bg-white/95 p-5"><button type="button" onClick={cancelFormModal} className="cursor-pointer rounded-xl bg-gradient-to-r from-rose-500 to-red-600 px-5 py-3 font-bold text-white shadow-md shadow-rose-200">ยกเลิก</button><button type="button" disabled={generating} onClick={createPdf} className="cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 px-5 py-3 font-bold text-white shadow-md shadow-emerald-200 disabled:cursor-not-allowed disabled:opacity-50">{generating ? "กำลังสร้าง..." : onSelect ? "ใช้ข้อมูลนี้แนบสัญญา" : "นำข้อมูลลงฟอร์ม"}</button></div>
         </div>

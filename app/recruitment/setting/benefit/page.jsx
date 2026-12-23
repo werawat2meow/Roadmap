@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import LoadingOrb from "@/app/components/LoadingOrb";
 import usePageGuard from "@/hooks/usePageGuard";
 
 import {
+  App,
   Button,
   Card,
   Col,
@@ -18,7 +19,6 @@ import {
   Select,
   Space,
   Typography,
-  message,
 } from "antd";
 
 import AntIcon from '@/components/AntIcon';
@@ -26,7 +26,16 @@ import AntIcon from '@/components/AntIcon';
 const { Title, Text } = Typography;
 
 
-export default function RecruitQuestionPage() {
+export default function BenefitPage() {
+  return (
+    <App component={false}>
+      <BenefitSettings />
+    </App>
+  );
+}
+
+function BenefitSettings() {
+  const { message } = App.useApp();
   const router = useRouter();
 
   const { isChecking, canView, canCreate, canEdit, canDelete } = usePageGuard({
@@ -52,7 +61,7 @@ export default function RecruitQuestionPage() {
     },
   ]);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -81,7 +90,7 @@ export default function RecruitQuestionPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [message]);
 
   // ==========================================
   // โหลด Branches + Languages
@@ -89,7 +98,7 @@ export default function RecruitQuestionPage() {
   useEffect(() => {
     const timeoutId = window.setTimeout(loadData, 0);
     return () => window.clearTimeout(timeoutId);
-  }, []);
+  }, [loadData]);
 
   const handleBranchChange = async (branchesId) => {
     if (!branchesId) {

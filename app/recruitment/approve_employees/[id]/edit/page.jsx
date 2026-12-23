@@ -254,15 +254,14 @@ export default function Page({ params }) {
 
     setForm((prev) => ({ ...prev, final_position_id: finalPositionId }));
 
-    const positionLevelResult = await fetchMaster("position_levels", { position_id: finalPositionId });
-    const position_levels = positionLevelResult?.position_levels ?? positionLevelResult ?? [];
-
+    const position = positions.find((item) => String(item.id) === String(finalPositionId));
+    const position_levels = await fetchMaster("position_levels", { position_id: finalPositionId });
     setMaster((prev) => ({ ...prev, position_levels }));
 
     setForm((prev) => ({
       ...prev,
-      position_family_id: positionLevelResult?.position_family_id ?? prev.position_family_id,
-      job_id: positionLevelResult?.job_id ?? prev.job_id,
+      position_family_id: position ? position.position_family_id : prev.position_family_id,
+      job_id: position ? position.job_id : prev.job_id,
       position_level_id: application.position_level_id ?? prev.position_level_id,
     }));
   }
@@ -323,6 +322,14 @@ export default function Page({ params }) {
     loadMaster();
   }, []);
 
+  const clearedPosition = {
+    final_position_id: null,
+    position_level_id: null,
+    position_family_id: null,
+    job_id: null,
+    ...(form.position_level_id ? { oc: 0, phone_allowance: 0 } : {}),
+  };
+
   async function handleBranchChange(value) {
     setForm((prev) => ({
       ...prev,
@@ -330,7 +337,7 @@ export default function Page({ params }) {
       department_id: null,
       division_id: null,
       unit_id: null,
-      final_position_id: null,
+      ...clearedPosition,
     }));
 
     setMaster((prev) => ({
@@ -339,6 +346,7 @@ export default function Page({ params }) {
       divisions: [],
       units: [],
       positions: [],
+      position_levels: [],
     }));
 
     if (!value) return;
@@ -357,7 +365,7 @@ export default function Page({ params }) {
       department_id: value,
       division_id: null,
       unit_id: null,
-      final_position_id: null,
+      ...clearedPosition,
     }));
 
     setMaster((prev) => ({
@@ -365,6 +373,7 @@ export default function Page({ params }) {
       divisions: [],
       units: [],
       positions: [],
+      position_levels: [],
     }));
 
     if (!value) return;
@@ -382,13 +391,14 @@ export default function Page({ params }) {
       ...prev,
       division_id: value,
       unit_id: null,
-      final_position_id: null,
+      ...clearedPosition,
     }));
 
     setMaster((prev) => ({
       ...prev,
       units: [],
       positions: [],
+      position_levels: [],
     }));
 
     if (!value) return;
@@ -405,8 +415,7 @@ export default function Page({ params }) {
     setForm((prev) => ({
       ...prev,
       unit_id: value,
-      final_position_id: null,
-      position_level_id: null,
+      ...clearedPosition,
     }));
 
     setMaster((prev) => ({
@@ -428,39 +437,20 @@ export default function Page({ params }) {
   }
 
   async function handlePositionChange(value) {
-      setForm((prev) => ({
-          ...prev,
-          final_position_id: value,
-          position_level_id: null,
-          job_id: null,
-          position_family_id: null,
-      }));
+    const position = master.positions.find((item) => item.id === value);
+    setForm((prev) => ({
+      ...prev,
+      ...clearedPosition,
+      final_position_id: position?.id ?? null,
+      position_family_id: position?.position_family_id ?? null,
+      job_id: position?.job_id ?? null,
+    }));
+    setMaster((prev) => ({ ...prev, position_levels: [] }));
 
-      setMaster((prev) => ({
-          ...prev,
-          position_levels: [],
-      }));
+    if (!position) return;
 
-      if (!value) return;
-
-      const result = await fetchMaster( "position_levels", { position_id: value, } );
-      
-      const position_family_id = result?.position_family_id ?? null;
-      const job_id = result?.job_id ?? null;
-      const position_levels = result?.position_levels ?? [];
-
-      setForm((prev) => ({
-          ...prev,
-          final_position_id: value,
-          position_level_id: null,
-          job_id,
-          position_family_id,
-      }));
-
-      setMaster((prev) => ({
-          ...prev,
-          position_levels,
-      }));
+    const position_levels = await fetchMaster("position_levels", { position_id: value });
+    setMaster((prev) => ({ ...prev, position_levels }));
   }
 
   function handlePositionLevelChange(value) {

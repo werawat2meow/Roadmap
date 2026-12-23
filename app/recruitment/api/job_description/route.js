@@ -1,6 +1,7 @@
 import { withActivity, setActivityDetails } from "@/app/recruitment/lib/activity/server";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { ensureUnitPosition, resolvePosition } from "./positionBinding";
 
 function toNumberOrNull(value) {
   if (value === "" || value === null || value === undefined) return null;
@@ -97,30 +98,27 @@ async function handlePOST(request) {
   try {
     const body = await request.json();
 
-    let id_position = null;
+    if (body.position_mode === "existing" && !body.unit_id) {
+      return NextResponse.json({ message: "กรุณาเลือก Unit" }, { status: 400 });
+    }
 
-    if(body.position_mode === "special" && body.special_position_name !== undefined && body.special_position_name.trim() !== "") {
-      const { data: positionData, error: positionError } = await supabaseAdmin
-        .from("positions")
-        .insert({
-          position_code: body.special_position_name+"001", 
-          position_name: body.special_position_name , 
-          status:"active" , 
-          is_manager: false , 
-          is_executive:false , 
-          allow_multiple_assignment: false ,
-          sort_order: 0 ,
-        })
-        .select("id")
-        .single();
-      if(positionError){
-        return NextResponse.json({ message: "ไม่สามารถสร้างตำแหน่งใหม่ได้" }, { status: 500 });
-      }
-      id_position = positionData.id;
+    const id_position = await resolvePosition({
+      positionsId: body.positions_id,
+      positionName:
+        body.position_mode === "special"
+          ? body.special_position_name
+          : body.position_name,
+    });
+
+    if (body.position_mode === "existing") {
+      await ensureUnitPosition({
+        unitId: body.unit_id,
+        positionId: id_position,
+      });
     }
 
     const descriptionPayload = {
-      positions_id: body.position_mode === "special" ? id_position : body.positions_id,
+      positions_id: id_position,
       department_id: body.department_id,
       division_id: body.division_id,
       unit_id: body.unit_id,

@@ -2,7 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Select } from 'antd';
+import { AutoComplete, ConfigProvider, Select } from "antd";
+
+const formTheme = {
+  token: { colorPrimary: "#047857", colorPrimaryHover: "#059669" },
+  components: {
+    Select: {
+      optionActiveBg: "#ecfdf5",
+      optionSelectedBg: "#d1fae5",
+      activeOutlineColor: "rgba(5, 150, 105, 0.15)",
+    },
+  },
+};
+import { ArrowLeft, BriefcaseBusiness, ChevronDown, CircleHelp, ClipboardList, FileText, HeartHandshake, ListChecks, Plus, Save, Trash2, Wallet } from "lucide-react";
 
 const buildLocalizedRow = (languages = []) => ({
   ...Object.fromEntries(
@@ -71,6 +83,7 @@ const createEmptyForm = (languages = []) => ({
   division_id: "",
   unit_id: "",
   positions_id: "",
+  position_name: "",
   salary_mode: "range",
   salary_min: "",
   salary_max: "",
@@ -112,6 +125,7 @@ const buildFormData = (initialData, languages) => {
     division_id: initialData?.division_id?.toString() || "",
     unit_id: initialData?.unit_id?.toString() || "",
     positions_id: initialData?.positions_id?.toString() || "",
+    position_name: initialData?.positions?.position_name || "",
 
     salary_mode:
       initialData?.salary_note === "เงินเดือนตามตกลง"
@@ -225,6 +239,7 @@ export default function JobDescriptionForm({
             division_id: "",
             unit_id: "",
             positions_id: "",
+            position_name: "",
           }
         : {
             special_position_name: "",
@@ -286,6 +301,7 @@ export default function JobDescriptionForm({
         division_id: "",
         unit_id: "",
         positions_id: "",
+        position_name: "",
       };
     });
 
@@ -348,6 +364,7 @@ export default function JobDescriptionForm({
       division_id: "",
       unit_id: "",
       positions_id: "",
+      position_name: "",
     }));
   }
 
@@ -357,6 +374,7 @@ export default function JobDescriptionForm({
       division_id: value,
       unit_id: "",
       positions_id: "",
+      position_name: "",
     }));
   }
 
@@ -365,6 +383,7 @@ export default function JobDescriptionForm({
       ...prev,
       unit_id: value,
       positions_id: "",
+      position_name: "",
     }));
   }
 
@@ -482,17 +501,33 @@ export default function JobDescriptionForm({
     return ensureSelected(byDiv, form.unit_id, units);
   }, [form.division_id, form.unit_id, units]);
 
-  const filteredPositions = useMemo(() => {
-    const byUnit = form.unit_id   
-      ? (() => {
-          const ids = unitPositions
-            .filter((i) => i.unit_id?.toString() === form.unit_id.toString())
-            .map((i) => i.position_id?.toString());
-          return positions.filter((i) => ids.includes(i.id?.toString()));
-        })()
-      : [];
-    return ensureSelected(byUnit, form.positions_id, positions);
-  }, [form.unit_id, form.positions_id, unitPositions, positions]);
+  const positionOptions = useMemo(() => {
+    const search = form.position_name.trim().toLocaleLowerCase();
+    const matches = positions
+      .filter((item) => {
+        if (!search) return true;
+        return item.position_name?.toLocaleLowerCase().includes(search);
+      })
+      .map((item) => ({
+        value: item.position_name,
+        label: item.position_name,
+        positionId: item.id?.toString(),
+      }));
+
+    const hasExactMatch = positions.some(
+      (item) => item.position_name?.trim().toLocaleLowerCase() === search,
+    );
+
+    if (search && !hasExactMatch) {
+      matches.push({
+        value: form.position_name.trim(),
+        label: `เพิ่มตำแหน่ง "${form.position_name.trim()}"`,
+        isNew: true,
+      });
+    }
+
+    return matches;
+  }, [form.position_name, positions]);
 
   // ── Disabled conditions ────────────────────────────────────────────────────
   // disabled ก็ต่อเมื่อ parent ว่าง AND ตัวเองก็ยังไม่มีค่า
@@ -500,7 +535,7 @@ export default function JobDescriptionForm({
   const deptDisabled = form.branch_id.length === 0 && !form.department_id;
   const divDisabled = !form.department_id && !form.division_id;
   const unitDisabled = !form.division_id && !form.unit_id;
-  const posDisabled = !form.unit_id && !form.positions_id;
+  const posDisabled = !form.unit_id;
   
   async function handleSubmit(e) {
     e.preventDefault();
@@ -521,7 +556,7 @@ export default function JobDescriptionForm({
         !form.department_id ||
         !form.division_id ||
         !form.unit_id ||
-        !form.positions_id
+        !form.position_name?.trim()
       ) {
         setErrorMessage("กรุณาเลือกตำแหน่งงานให้ครบ");
         setLoading(false);
@@ -540,13 +575,19 @@ export default function JobDescriptionForm({
     // ============================
     // Payload
     // ============================
+    const keepSpecialPositionId =
+      mode === "edit" &&
+      form.position_mode === "special" &&
+      form.special_position_name.trim() === initialData?.positions?.position_name?.trim();
+
     const payload = {
       position_mode: form.position_mode,
       branch_id: form.branch_id || null,
       department_id: form.position_mode === "existing"? form.department_id || null: null,
       division_id: form.position_mode === "existing" ? form.division_id || null : null,
       unit_id: form.position_mode === "existing" ? form.unit_id || null : null,
-      positions_id: form.position_mode === "existing" || mode === "edit" ? form.positions_id || null : null,
+      positions_id: form.position_mode === "existing" || keepSpecialPositionId ? form.positions_id || null : null,
+      position_name: form.position_mode === "existing" ? form.position_name.trim() : null,
       special_position_name: form.position_mode === "special" ? form.special_position_name.trim() : null,
       salary_min: form.salary_min,
       salary_max: form.salary_max,
@@ -597,674 +638,491 @@ export default function JobDescriptionForm({
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8">
-      <div className="rounded-3xl bg-white p-6 shadow-sm md:p-8">
-        <div className="mb-6">
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {mode === "edit" ? "แก้ไขข้อมูลรายละเอียดงาน" : "บันทึกข้อมูลรายละเอียดงาน"}
-            </h1>
-            {mode === "create" && (
-              <button
-                type="button"
-                onClick={() => setIsHelpOpen(!isHelpOpen)}
-                aria-label="แสดงคำแนะนำการเลือกตำแหน่งงาน"
-                aria-expanded={isHelpOpen}
-                title="คำแนะนำ"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-amber-200 bg-gradient-to-br from-yellow-300 to-orange-500 text-sm font-bold text-white shadow-sm transition hover:scale-105 hover:shadow-md"
+    <ConfigProvider theme={formTheme}>
+      <main className="@container mx-auto max-w-7xl lg:w-[calc(100%_-_3rem)] text-sm bg-slate-50/70 text-slate-800 accent-emerald-700 [&_button]:cursor-pointer [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-emerald-700">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-950 via-emerald-800 to-teal-700 px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7">
+          <h1 className="text-2xl font-bold">
+            {mode === "edit" ? "แก้ไขรายละเอียดงาน" : "สร้างรายละเอียดงาน"}
+          </h1>
+          <p className="rounded-full bg-white px-3 py-1 text-emerald-900">
+            <Required /> จำเป็นต้องกรอก
+          </p>
+        </header>
+        <div className="grid items-start gap-4 @4xl:grid-cols-[12rem_minmax(0,1fr)] @4xl:gap-6">
+          <nav
+            aria-label="ไปยังส่วนของแบบฟอร์ม"
+            className="flex flex-wrap gap-1 @4xl:sticky @4xl:top-20 @4xl:flex-col"
+          >
+            {sections.map(([id, title, Icon]) => (
+              <a
+                key={id}
+                href={`#jd-${id}`}
+                className="flex min-h-10 items-center gap-2 rounded-lg px-2 font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-emerald-700 @4xl:px-3"
               >
-                ?
-              </button>
-            )}
-          </div>
-
-          {mode === "create" && isHelpOpen && (
-            <div
-              role="alert"
-              className="mt-4 flex items-start justify-between gap-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-sm"
-            >
-              <p className="leading-6">
-                หากท่านเลือก ตำแหน่งงานที่มีอยู่แล้ว เมื่อเลือก หน่วยงาน แล้ว ไม่มี ตำแหน่งให้เลือก
-                แสดงว่าหน่วยงานนั้นไม่ได้มีการตั้งค่า ตำแหน่งไว้ ให้ไปตั้งค่าข้อมูลพื้นฐานก่อน
-              </p>
-              <button
-                type="button"
-                onClick={() => setIsHelpOpen(false)}
-                aria-label="ปิดคำแนะนำ"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-amber-700 transition hover:bg-amber-200 hover:text-amber-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
-              >
-                ×
-              </button>
-            </div>
-          )}
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {errorMessage && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {errorMessage}
-            </div>
-          )}
-
-          <div className="grid gap-4 md:grid-cols-2">
-
-            {/* Position Type */}
-            <div className="md:col-span-2">
-              <label className="mb-3 block text-sm font-semibold text-gray-800">
-                ประเภทตำแหน่ง
-              </label>
-
-              <div className="grid gap-4 md:grid-cols-2">
-
-                {/* Existing Position */}
-                <label
-                  className={`cursor-pointer rounded-2xl border-2 p-5 transition-all duration-200 ${
-                    form.position_mode === "existing"
-                      ? "border-blue-600 bg-blue-50 shadow-lg"
-                      : "border-gray-200 bg-white hover:border-blue-300 hover:shadow-md"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="position_mode"
-                      value="existing"
-                      checked={form.position_mode === "existing"}
-                      onChange={(e) => handlePositionModeChange(e.target.value)}
-                      className="mt-1 h-5 w-5 accent-blue-600"
-                    />
-
-                    <div>
-                      <div className="font-semibold text-gray-900">
-                        ตำแหน่งที่มีอยู่แล้ว
-                      </div>
-
-                      <div className="mt-1 text-sm text-gray-500">
-                        เลือกตำแหน่งจากโครงสร้าง Branch / Department / Division / Unit
-                      </div>
-                    </div>
-                  </div>
-                </label>
-
-                {/* Special Position */}
-                <label
-                  className={`cursor-pointer rounded-2xl border-2 p-5 transition-all duration-200 ${
-                    form.position_mode === "special"
-                      ? "border-emerald-600 bg-emerald-50 shadow-lg"
-                      : "border-gray-200 bg-white hover:border-emerald-300 hover:shadow-md"
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="position_mode"
-                      value="special"
-                      checked={form.position_mode === "special"}
-                      onChange={(e) => handlePositionModeChange(e.target.value)}
-                      className="mt-1 h-5 w-5 accent-emerald-600"
-                    />
-
-                    <div>
-                      <div className="font-semibold text-gray-900">
-                        ตำแหน่งใหม่พิเศษ
-                      </div>
-
-                      <div className="mt-1 text-sm text-gray-500">
-                        กรอกชื่อตำแหน่งใหม่ และเลือก Branch
-                      </div>
-                    </div>
-                  </div>
-                </label>
-
-              </div>
-            </div>
-
-            {/* Branch */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">
-                Branch
-              </label>
-
-              <Select
-                mode="multiple"
-                value={form.branch_id}
-                placeholder="-- เลือก Branch --"
-                onChange={handleBranchChange}
-                options={branches.map((item) => ({
-                  value: item.id.toString(),
-                  label: item.branch_name,
-                }))}
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                filterOption={(input, option) =>
-                  (option?.label ?? "")
-                    .toString()
-                    .toLowerCase()
-                    .includes(input.toLowerCase())
-                }
-                styles={{
-                  root: {
-                    width: "100%",
-                    border: "1px solid",
-                    padding: "9px 16px",
-                    borderRadius: "12px",
-                    outlineStyle: "none",
-                  },
-                }}
+                <Icon className="text-emerald-700" size={17} aria-hidden="true" />
+                {title}
+              </a>
+            ))}
+          </nav>
+          <form onSubmit={handleSubmit} className="min-w-0 rounded-xl border border-slate-200 bg-white">
+            <FormSection id="position">
+              <Choice
+                name="position_mode"
+                legend="ประเภทตำแหน่ง"
+                value={form.position_mode}
+                onChange={handlePositionModeChange}
+                options={[
+                  ["existing", "ตำแหน่งตามโครงสร้าง"],
+                  ["special", "ตำแหน่งใหม่พิเศษ"],
+                ]}
               />
-            </div>
-
-            {form.position_mode === "special" ? (
-              <>               
-
-                {/* Special Position Name */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    ชื่อตำแหน่งใหม่พิเศษ
-                  </label>
-
-                  <input
-                    type="text"
-                    value={form.special_position_name}
-                    onChange={(e) =>
-                      updateField("special_position_name", e.target.value)
-                    }
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                    placeholder="กรอกชื่อตำแหน่งใหม่พิเศษ"
-                    required
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                {/* Department */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Department
-                  </label>
-
-                  <select
-                    value={form.department_id}
-                    onChange={(e) => handleDepartmentChange(e.target.value)}
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                    required
-                    disabled={deptDisabled}
+              {mode === "create" && (
+                <div className="mt-2 text-sm">
+                  <button
+                    type="button"
+                    onClick={() => setIsHelpOpen(!isHelpOpen)}
+                    aria-expanded={isHelpOpen}
+                    aria-controls="position-help"
+                    className="flex min-h-9 items-center gap-2 font-medium text-emerald-700 hover:underline"
                   >
-                    <option value="">-- เลือก department --</option>
-
-                    {filteredDepartments.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id?.toString()}
-                      >
-                        {item.department_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Division */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Division
-                  </label>
-
-                  <select
-                    value={form.division_id}
-                    onChange={(e) => handleDivisionChange(e.target.value)}
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                    required
-                    disabled={divDisabled}
-                  >
-                    <option value="">-- เลือก division --</option>
-
-                    {filteredDivisions.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id?.toString()}
-                      >
-                        {item.division_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Unit */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Unit
-                  </label>
-
-                  <select
-                    value={form.unit_id}
-                    onChange={(e) => handleUnitChange(e.target.value)}
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                    required
-                    disabled={unitDisabled}
-                  >
-                    <option value="">-- เลือก unit --</option>
-
-                    {filteredUnits.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id?.toString()}
-                      >
-                        {item.unit_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Position */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium">
-                    Position
-                  </label>
-
-                  <select
-                    value={form.positions_id}
-                    onChange={(e) =>
-                      updateField("positions_id", e.target.value)
-                    }
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                    required
-                    disabled={posDisabled}
-                  >
-                    <option value="">-- เลือก position --</option>
-
-                    {filteredPositions.map((item) => (
-                      <option
-                        key={item.id}
-                        value={item.id?.toString()}
-                      >
-                        {item.position_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            )}
-
-            {/* Type of work */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">รูปแบบในการจ้างงาน</label>
-              <select
-                value={form.type_of_work}
-                onChange={(e) => updateField("type_of_work", e.target.value)}
-                className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                required
-              >
-                <option value="">-- เลือก รูปแบบการจ้างงาน --</option>
-                {emptype.map((item) => (
-                  <option key={item.id} value={item.id?.toString()}>{item.type_name}</option>
-                ))}
-              </select>
-            </div>
-
-
-            {/* Working day */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">วันที่ทำงาน</label>
-              <input
-                type="text"
-                value={form.workday}
-                onChange={(e) => updateField("workday", e.target.value)}
-                className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                placeholder="วันที่ทำงาน"
-              />
-            </div>
-
-            {/* Work Off */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">วันหยุด</label>
-              <input
-                type="text"
-                value={form.dayoff}
-                onChange={(e) => updateField("dayoff", e.target.value)}
-                className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                placeholder="วันหยุด"
-              />
-            </div>
-
-
-            {/* Work location */}
-            <div>
-              <label className="mb-2 block text-sm font-medium">สถานที่ปฎิบัติงาน</label>
-              <input
-                type="text"
-                value={form.workplace}
-                onChange={(e) => updateField("workplace", e.target.value)}
-                className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                placeholder="สถานที่ปฎิบัติงาน"
-              />
-            </div>
-
-            <div />
-
-            {/* Salary */}
-            <div className="md:col-span-2">
-              <label className="mb-3 block text-sm font-semibold text-gray-800"> การแสดงเงินเดือน </label>
-
-              <div className="grid gap-4 md:grid-cols-2">
-                {/* กรอกเงินเดือน */}
-                <label
-                  className={`cursor-pointer rounded-2xl border-2 p-5 transition-all duration-200
-                    ${
-                      form.salary_mode === "range"
-                        ? "border-blue-600 bg-blue-50 shadow-lg"
-                        : "border-gray-200 bg-white hover:border-blue-300 hover:shadow-md"
-                    }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="salary_mode"
-                      value="range"
-                      checked={form.salary_mode === "range"}
-                      onChange={(e) => handleSalaryModeChange(e.target.value)}
-                      className="mt-1 h-5 w-5 accent-blue-600"
-                    />
-
-                    <div>
-                      <div className="font-semibold text-gray-900"> 💰 กรอกช่วงเงินเดือน </div>
-                      <div className="mt-1 text-sm text-gray-500">
-                        ระบุเงินเดือนขั้นต่ำและสูงสุด
-                      </div>
-                    </div>
-                  </div>
-                </label>
-
-                {/* ไม่กรอกเงินเดือน */}
-                <label
-                  className={`cursor-pointer rounded-2xl border-2 p-5 transition-all duration-200
-                    ${
-                      form.salary_mode === "negotiable"
-                        ? "border-emerald-600 bg-emerald-50 shadow-lg"
-                        : "border-gray-200 bg-white hover:border-emerald-300 hover:shadow-md"
-                    }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="radio"
-                      name="salary_mode"
-                      value="negotiable"
-                      checked={form.salary_mode === "negotiable"}
-                      onChange={(e) => handleSalaryModeChange(e.target.value)}
-                      className="mt-1 h-5 w-5 accent-emerald-600"
-                    />
-
-                    <div>
-                      <div className="font-semibold text-gray-900"> 🤝 ไม่ระบุเงินเดือน </div>
-                      <div className="mt-1 text-sm text-gray-500">
-                        แสดงข้อความแทนช่วงเงินเดือน
-                      </div>
-                    </div>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {form.salary_mode === "range" && (
-              <>
-                <div>
-                  <label className="mb-2 block text-sm font-medium"> เงินเดือนต่ำสุด </label>
-                  <input
-                    type="number"
-                    value={form.salary_min}
-                    onChange={(e) => updateField("salary_min", e.target.value)}
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-medium"> เงินเดือนสูงสุด </label>
-                  <input
-                    type="number"
-                    value={form.salary_max}
-                    onChange={(e) => updateField("salary_max", e.target.value)}
-                    className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                  />
-                </div>
-              </>
-            )}
-
-            {form.salary_mode === "negotiable" && (
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-sm font-medium"> กรอกข้อมูลเงินเดือน </label>
-                <input
-                  type="text"
-                  value={form.salary_note}
-                  onChange={(e) => updateField("salary_note", e.target.value)}
-                  className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-                  placeholder="เงินเดือนตามตกลง"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Remark (localized per language) */}
-          <LocalizedTextareaGroup
-            title="Remark สำหรับแสดงหน้าแรก"
-            value={form.remark}
-            languages={languages}
-            onChange={(langSlug, value) => updateLocalizedField("remark", langSlug, value)}
-          />
-
-          {/* Description (localized per language) */}
-          <LocalizedTextareaGroup
-            title="รายละเอียดงาน"
-            value={form.description}
-            languages={languages}
-            onChange={(langSlug, value) => updateLocalizedField("description", langSlug, value)}
-          />
-
-          <div className="grid gap-4">
-            <SectionList
-              title="คุณสมบัติ"
-              sectionKey="requirements"
-              items={form.requirements}
-              languages={languages}
-              onAdd={() => addRow("requirements")}
-              onRemove={(index) => removeRow("requirements", index)}
-              onChange={(index, langSlug, value) => updateSection("requirements", index, langSlug, value)}
-            />
-            <SectionList
-              title="หน้าที่ความรับผิดชอบ"
-              sectionKey="responsibilities"
-              items={form.responsibilities}
-              languages={languages}
-              onAdd={() => addRow("responsibilities")}
-              onRemove={(index) => removeRow("responsibilities", index)}
-              onChange={(index, langSlug, value) => updateSection("responsibilities", index, langSlug, value)}
-            />
-
-            {/* เลือกชุด benefit จาก recruit_benefit_center เมื่อเลือกหลาย Company */}
-            {showBenefitPicker && (
-              <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-                <p className="mb-3 text-sm font-medium text-gray-800">
-                  พบข้อมูลสวัสดิการจากหลาย Company กรุณาเลือก 1 รายการเพื่อนำไปใช้บันทึก
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {benefitBranchGroups.map((g) => (
-                    <button
-                      key={g.branch_id}
-                      type="button"
-                      onClick={() => applyBenefitGroup(g.branch_id)}
-                      className="rounded-xl border border-blue-400 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100"
-                    >
-                      {g.branch_name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <SectionList
-              title="สวัสดิการ"
-              sectionKey="benefits"
-              items={form.benefits}
-              languages={languages}
-              onAdd={() => addRow("benefits")}
-              onRemove={(index) => removeRow("benefits", index)}
-              onChange={(index, langSlug, value) => updateSection("benefits", index, langSlug, value)}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => router.push("/recruitment/setting/job_description")}
-              className="cursor-pointer rounded-lg px-4 py-2 font-medium text-black shadow-sm"
-              style={{ backgroundColor: "orange" }}
-            >
-              ย้อนกลับ
-            </button>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleReset}
-                className="rounded-xl border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-              >
-                ล้างค่า
-              </button>
-              <button
-                type="submit"
-                disabled={loading}
-                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
-              >
-                {loading ? "กำลังบันทึก..." : "บันทึก"}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </main>
-  );
-}
-
-// A single localized field (not a repeatable list) rendered as one textarea per language.
-// The resulting value is stored/saved as a plain JSON object, e.g. { "th": "...", "en": "..." }.
-function LocalizedTextareaGroup({ title, value = {}, languages = [], onChange }) {
-  return (
-    <div>
-      <h3 className="mb-4 text-base font-semibold">{title}</h3>
-      <div className={`grid gap-3 ${languages.length > 1 ? "md:grid-cols-2" : "grid-cols-1"}`}>
-        {languages.map((lang) => (
-          <div key={lang.language_slug}>
-            <label className="mb-2 block text-sm font-medium">
-              {lang.language_name || lang.language_slug}
-            </label>
-            <textarea
-              value={value[lang.language_slug] ?? ""}
-              onChange={(e) => onChange(lang.language_slug, e.target.value)}
-              rows={4}
-              className="w-full rounded-xl border px-4 py-3 outline-none focus:border-black"
-              placeholder={`กรอก${title} (${lang.language_slug})`}
-            />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SectionList({ title, sectionKey , items, languages = [], onAdd, onRemove, onChange }) {
-
-  return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-base font-semibold">{title}</h3>
-        <button type="button" onClick={onAdd} className="rounded-xl border px-4 py-2 text-sm">
-          + เพิ่มรายการ
-        </button>
-      </div>
-      <div className="space-y-4">
-        {items.map((item, index) => (
-          <div key={index} className="rounded-2xl border  p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium text-gray-700">รายการที่ {index + 1}</p>
-              <button type="button" onClick={() => onRemove(index)} className="rounded-xl border px-4 py-2 text-sm text-red-600">
-                ลบ
-              </button>
-            </div>
-            <div
-              className={`grid gap-4 ${
-                languages.length > 1 ? "md:grid-cols-2" : "grid-cols-1"
-              }`}
-            >
-              {languages.map((lang) => (
-                <div key={lang.language_slug}>
-                  <label className="mb-2 block text-sm font-medium text-gray-700">
-                    {lang.language_name || lang.language_slug}
-                  </label>
-
-                  <input
-                    value={item.text?.[lang.language_slug] ?? ""}
-                    onChange={(e) =>
-                      onChange(index, lang.language_slug, e.target.value)
-                    }
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                    placeholder={`กรอก${title} (${lang.language_slug})`}
-                  />
-                </div>
-              ))}
-
-              {/* Sort Order */}
-              <div>
-                <label
-                  htmlFor={`sort_order_${index}`}
-                  className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700"
-                >
-                  <span className="text-base">🔢</span>
-                  ลำดับการแสดง
-                </label>
-
-                <input
-                  id={`sort_order_${index}`}
-                  type="number"
-                  min="0"
-                  value={item.sort_order ?? index+1}
-                  onChange={(e) =>
-                    onChange(index, "sort_order", Number(e.target.value))
-                  }
-                  className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  placeholder="เช่น 1"
-                />
-              </div>
-
-              {sectionKey === "requirements" && (
-                <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                  <div className="flex items-start gap-3">
-                    <input
-                      id={`showpage_${index}`}
-                      type="checkbox"
-                      checked={item.showpage ?? false}
-                      onChange={(e) =>
-                        onChange(index, "showpage", e.target.checked)
-                      }
-                      className="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
-
-                    <div>
-                      <label
-                        htmlFor={`showpage_${index}`}
-                        className="text-sm font-medium text-gray-800"
-                      >
-                        แสดงในหน้าแรก
-                      </label>
-
-                      <p className="mt-1 text-xs text-gray-500">
-                        เมื่อเปิดใช้งาน รายการนี้จะปรากฏบนหน้าแรก
-                      </p>
-                    </div>
-                  </div>
+                    <CircleHelp size={16} /> วิธีเลือกตำแหน่ง
+                    <ChevronDown size={16} className={isHelpOpen ? "rotate-180" : ""} />
+                  </button>
+                  <p id="position-help" hidden={!isHelpOpen} className="leading-6 text-slate-600">
+                    {form.position_mode === "special"
+                      ? "เลือกสาขาแล้วกรอกชื่อตำแหน่งพิเศษได้เลย"
+                      : "เลือกสาขา ฝ่าย แผนก และหน่วยงานตามลำดับ จากนั้นค้นหาตำแหน่งหรือพิมพ์ชื่อใหม่"}
+                  </p>
                 </div>
               )}
-            </div>
-          </div>
+              <div className={grid}>
+                <div className="min-w-0">
+                  <label htmlFor="branch_id" className={label}>
+                    สาขา (Branch) <Required />
+                  </label>
+                  <Select
+                    id="branch_id"
+                    size="large"
+                    aria-required="true"
+                    className="w-full [&_.ant-select-placeholder]:text-slate-500! [&_.ant-select-selection-placeholder]:text-slate-500!"
+                    mode="multiple"
+                    value={form.branch_id}
+                    placeholder="เลือกหนึ่งสาขาหรือหลายสาขา"
+                    onChange={handleBranchChange}
+                    options={branches.map((item) => ({
+                      value: item.id.toString(),
+                      label: item.branch_name,
+                    }))}
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    filterOption={(input, option) =>
+                      (option?.label ?? "").toString().toLowerCase().includes(input.toLowerCase())
+                    }
+                  />
+                </div>
+                {form.position_mode === "special" ? (
+                  <label>
+                    <span className={label}>
+                      ชื่อตำแหน่งใหม่พิเศษ <Required />
+                    </span>
+                    <input
+                      required
+                      className={control}
+                      value={form.special_position_name}
+                      onChange={(e) => updateField("special_position_name", e.target.value)}
+                      placeholder="กรอกชื่อตำแหน่งใหม่พิเศษ"
+                    />
+                  </label>
+                ) : (
+                  <>
+                    <SelectField
+                      title="ฝ่าย (Department)"
+                      options={filteredDepartments}
+                      field="department_name"
+                      value={form.department_id}
+                      disabled={deptDisabled}
+                      onChange={handleDepartmentChange}
+                    />
+                    <SelectField
+                      title="แผนก (Division)"
+                      options={filteredDivisions}
+                      field="division_name"
+                      value={form.division_id}
+                      disabled={divDisabled}
+                      onChange={handleDivisionChange}
+                    />
+                    <SelectField
+                      title="หน่วยงาน (Unit)"
+                      options={filteredUnits}
+                      field="unit_name"
+                      value={form.unit_id}
+                      disabled={unitDisabled}
+                      onChange={handleUnitChange}
+                    />
+                    <div className="min-w-0 @2xl:col-span-2">
+                      <label htmlFor="position_name" className={label}>
+                        ตำแหน่งงาน <Required />
+                      </label>
+                      <AutoComplete
+                        id="position_name"
+                        size="large"
+                        className="[&_.ant-select-placeholder]:text-slate-500! [&_.ant-select-selection-placeholder]:text-slate-500! [&_input]:placeholder:text-slate-500!"
+                        aria-required="true"
+                        value={form.position_name}
+                        options={positionOptions}
+                        disabled={posDisabled}
+                        placeholder="พิมพ์ค้นหาหรือเพิ่มตำแหน่ง"
+                        filterOption={false}
+                        onChange={(value) => {
+                          const nextName = value ?? "";
+                          const matchedPosition = positions.find(
+                            (item) =>
+                              item.position_name?.trim().toLocaleLowerCase() ===
+                              nextName.trim().toLocaleLowerCase(),
+                          );
+                          setForm((prev) => ({
+                            ...prev,
+                            position_name: nextName,
+                            positions_id: matchedPosition?.id?.toString() || "",
+                          }));
+                        }}
+                        onSelect={(value, option) => {
+                          setForm((prev) => ({
+                            ...prev,
+                            position_name: option.isNew ? value : option.label,
+                            positions_id: option.isNew ? "" : option.positionId,
+                          }));
+                        }}
+                        onClear={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            position_name: "",
+                            positions_id: "",
+                          }))
+                        }
+                        allowClear
+                        style={{ width: "100%" }}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </FormSection>
+
+            <FormSection id="employment">
+              <div className={grid}>
+                <SelectField
+                  title="รูปแบบการจ้างงาน"
+                  options={emptype}
+                  field="type_name"
+                  value={form.type_of_work}
+                  onChange={(value) => updateField("type_of_work", value)}
+                />
+                {[
+                  ["workplace", "สถานที่ปฏิบัติงาน", "เช่น สำนักงานใหญ่ กรุงเทพฯ"],
+                  ["workday", "วันทำงาน", "เช่น จันทร์ถึงศุกร์"],
+                  ["dayoff", "วันหยุด", "เช่น เสาร์และอาทิตย์"],
+                ].map(([key, title, hint]) => (
+                  <label key={key}>
+                    <span className={label}>{title}</span>
+                    <input
+                      className={control}
+                      value={form[key]}
+                      placeholder={hint}
+                      onChange={(e) => updateField(key, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="mt-5">
+                <Choice
+                  name="salary_mode"
+                  legend="การแสดงเงินเดือน"
+                  value={form.salary_mode}
+                  onChange={handleSalaryModeChange}
+                  options={[
+                    ["range", "ระบุช่วงเงินเดือน"],
+                    ["negotiable", "แสดงข้อความแทน"],
+                  ]}
+                />
+              </div>
+              {form.salary_mode === "range" && (
+                <div className={grid}>
+                  {[
+                    ["salary_min", "เงินเดือนต่ำสุด"],
+                    ["salary_max", "เงินเดือนสูงสุด"],
+                  ].map(([key, title]) => (
+                    <label key={key}>
+                      <span className={label}>{title}</span>
+                      <input
+                        className={control}
+                        type="number"
+                        value={form[key]}
+                        onChange={(e) => updateField(key, e.target.value)}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+              {form.salary_mode === "negotiable" && (
+                <label className="mt-4 block">
+                  <span className={label}>ข้อความแทนเงินเดือน</span>
+                  <input
+                    className={control}
+                    value={form.salary_note}
+                    placeholder="เงินเดือนตามตกลง"
+                    onChange={(e) => updateField("salary_note", e.target.value)}
+                  />
+                </label>
+              )}
+            </FormSection>
+
+            <FormSection id="description">
+              {[
+                ["remark", "หมายเหตุสำหรับหน้าแรก"],
+                ["description", "รายละเอียดงาน"],
+              ].map(([key, title]) => (
+                <fieldset key={key} className="mt-5 min-w-0">
+                  <legend className="font-semibold">{title}</legend>
+                  <div className={languageGrid}>
+                    {languages.map(({ language_slug: slug, language_name: name }) => (
+                      <label key={slug}>
+                        <span className={label}>{name || slug}</span>
+                        <textarea
+                          className={control}
+                          rows={key === "remark" ? 2 : 4}
+                          placeholder={`กรอก${title}`}
+                          value={form[key][slug] ?? ""}
+                          onChange={(e) => updateLocalizedField(key, slug, e.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+            </FormSection>
+
+            {["requirements", "responsibilities", "benefits"].map((key) => (
+              <FormSection key={key} id={key}>
+                {key === "benefits" && benefitLoading && <p role="status">กำลังโหลดสวัสดิการ…</p>}
+                {key === "benefits" && showBenefitPicker && (
+                  <div className="rounded-lg bg-emerald-50 p-4 text-emerald-950">
+                    <p className="mb-3 font-medium">เลือกสาขาที่ต้องการใช้ชุดสวัสดิการ</p>
+                    <div className="flex flex-wrap gap-2">
+                      {benefitBranchGroups.map((g) => (
+                        <button
+                          key={g.branch_id}
+                          type="button"
+                          onClick={() => applyBenefitGroup(g.branch_id)}
+                          className="rounded-lg border border-emerald-300 bg-white px-4 py-2 text-emerald-800 hover:bg-emerald-100"
+                        >
+                          {g.branch_name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <SectionList
+                  sectionKey={key}
+                  items={form[key]}
+                  languages={languages}
+                  onAdd={() => addRow(key)}
+                  onRemove={(index) => removeRow(key, index)}
+                  onChange={(index, field, value) => updateSection(key, index, field, value)}
+                />
+              </FormSection>
+            ))}
+
+            <footer className="sticky bottom-0 z-10 rounded-b-xl border-t border-slate-200 bg-white px-3 py-3 @2xl:px-7">
+              {errorMessage && (
+                <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-red-800 break-words">
+                  {errorMessage}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 font-medium">
+                <button
+                  type="button"
+                  onClick={() => router.push("/recruitment/setting/job_description")}
+                  className="mr-auto flex min-h-10 items-center gap-1 rounded-lg px-1 text-slate-700 hover:bg-slate-100"
+                >
+                  <ArrowLeft size={16} /> ย้อนกลับ
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="min-h-10 rounded-lg px-2 text-slate-600 hover:bg-slate-100"
+                >
+                  {mode === "edit" ? "คืนค่าเดิม" : "ล้างค่า"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex min-h-10 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-white hover:bg-emerald-800 disabled:opacity-60"
+                >
+                  <Save size={16} /> {loading ? "กำลังบันทึก…" : "บันทึก"}
+                </button>
+              </div>
+            </footer>
+          </form>
+        </div>
+      </main>
+    </ConfigProvider>
+  );
+}
+
+const sections = [
+  ["position", "ตำแหน่งงาน", BriefcaseBusiness],
+  ["employment", "การจ้างงานและเงินเดือน", Wallet],
+  ["description", "เนื้อหาประกาศ", FileText],
+  ["requirements", "คุณสมบัติ", ListChecks],
+  ["responsibilities", "หน้าที่ความรับผิดชอบ", ClipboardList],
+  ["benefits", "สวัสดิการ", HeartHandshake],
+];
+
+const grid = "mt-4 grid gap-4 @2xl:grid-cols-2";
+const languageGrid = "mt-2 grid gap-3 @2xl:grid-cols-2 [&>label:only-child]:col-span-full";
+const label = "mb-1.5 block font-medium text-slate-700";
+const control =
+  "block min-h-10 w-full min-w-0 scroll-my-28 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 focus:border-emerald-600 focus:outline-2 focus:outline-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600 @2xl:text-sm";
+
+function Required() {
+  return (
+    <span aria-hidden="true" className="text-red-700">
+      *
+    </span>
+  );
+}
+
+function FormSection({ id, children }) {
+  const [, title] = sections.find(([key]) => key === id);
+  return (
+    <section
+      id={`jd-${id}`}
+      tabIndex={-1}
+      aria-labelledby={`heading-${id}`}
+      className="scroll-mt-20 border-b border-slate-200 p-4 focus:outline-none target:[&_h2]:text-emerald-700 @2xl:p-7 last-of-type:border-0"
+    >
+      <h2 id={`heading-${id}`} className="mb-4 text-lg font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Choice({ legend, name, value, options, onChange }) {
+  return (
+    <fieldset>
+      <legend className={label}>{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([key, title]) => (
+          <label
+            key={key}
+            className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 font-medium hover:bg-slate-50 has-checked:border-emerald-600 has-checked:bg-emerald-50 has-checked:text-emerald-900"
+          >
+            <input
+              type="radio"
+              name={name}
+              value={key}
+              checked={value === key}
+              onChange={(e) => onChange(e.target.value)}
+              className="size-4"
+            />
+            {title}
+          </label>
         ))}
       </div>
-    </div>
+    </fieldset>
+  );
+}
+
+function SelectField({ title, value, options, field, disabled, onChange }) {
+  return (
+    <label className="min-w-0">
+      <span className={label}>
+        {title} <Required />
+      </span>
+      <select
+        required
+        disabled={disabled}
+        value={value}
+        className={control}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">เลือก{title.split(" (")[0]}</option>
+        {options.map((item) => (
+          <option key={item.id} value={item.id?.toString()}>
+            {item[field]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function SectionList({ sectionKey, items, languages, onAdd, onRemove, onChange }) {
+  const [, title] = sections.find(([key]) => key === sectionKey);
+  return (
+    <>
+      <ol className="divide-y divide-slate-200">
+        {items.map((item, index) => (
+          <li key={index} className="pb-5 pt-4 first:pt-0">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="font-semibold">รายการที่ {index + 1}</span>
+              <label className="flex items-center gap-2 text-slate-700">
+                ลำดับแสดงผล
+                <input
+                  type="number"
+                  min="0"
+                  className={`${control} max-w-20`}
+                  value={item.sort_order ?? index + 1}
+                  onChange={(e) => onChange(index, "sort_order", Number(e.target.value))}
+                />
+              </label>
+              {sectionKey === "requirements" && (
+                <label className="flex min-h-10 cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={item.showpage ?? false}
+                    onChange={(e) => onChange(index, "showpage", e.target.checked)}
+                  />
+                  แสดงในหน้าแรก
+                </label>
+              )}
+              <button
+                type="button"
+                aria-label={`ลบ${title}รายการที่ ${index + 1}`}
+                onClick={() => onRemove(index)}
+                className="ml-auto flex min-h-10 items-center gap-1 rounded-lg px-2 text-red-700 hover:bg-red-50"
+              >
+                <Trash2 size={16} /> ลบ
+              </button>
+            </div>
+            <div className={languageGrid}>
+              {languages.map(({ language_slug: slug, language_name: name }) => (
+                <label key={slug} className="min-w-0">
+                  <span className={label}>{name || slug}</span>
+                  <input
+                    className={control}
+                    placeholder={`กรอก${title}`}
+                    value={item.text?.[slug] ?? ""}
+                    onChange={(e) => onChange(index, slug, e.target.value)}
+                  />
+                </label>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-200 px-3 font-medium text-emerald-700 hover:bg-emerald-50"
+      >
+        <Plus size={17} /> เพิ่ม{title}
+      </button>
+    </>
   );
 }

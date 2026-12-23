@@ -225,6 +225,8 @@ function getHrefSearch(
 
 export default function PortalSidebar({
   user,
+  selectMenus,
+  renderFooter,
 
   collapsed = false,
   setCollapsed,
@@ -238,7 +240,11 @@ export default function PortalSidebar({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [portalMenus,setPortalMenus,] = useState([]);
+  const [allMenus, setPortalMenus] = useState([]);
+  const portalMenus = useMemo(
+    () => selectMenus ? selectMenus(allMenus) : allMenus,
+    [allMenus, selectMenus]
+  );
   const [loadingMenus,setLoadingMenus,] = useState(true);
   const [menuError,setMenuError,] = useState("");
   const [openGroup,setOpenGroup,] = useState("");
@@ -1548,6 +1554,8 @@ export default function PortalSidebar({
             </div>
           </div>
         )}
+
+        {renderFooter?.({ collapsed: sidebarCollapsed })}
       </div>
     );
   };

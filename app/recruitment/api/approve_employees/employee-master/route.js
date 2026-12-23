@@ -2,6 +2,25 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { approvalAccess } from "./approval";
 
+// Read past the Supabase row limit with a stable ordering.
+async function loadActiveOptions(table, fields, orderBy) {
+  const rows = [];
+  const pageSize = 500;
+  while (true) {
+    const { data, error, count } = await supabaseAdmin
+      .from(table)
+      .select(fields, { count: "exact" })
+      .eq("status", "active")
+      .order(orderBy)
+      .order("id")
+      .range(rows.length, rows.length + pageSize - 1);
+
+    if (error) throw error;
+    rows.push(...data);
+    if (!data.length || rows.length >= count) return rows;
+  }
+}
+
 export async function GET(request) {
   try {
     const guard = await approvalAccess();
@@ -119,105 +138,25 @@ export async function GET(request) {
     }
 
     // =========================================================
-    // Position
-    // unit_positions
-    // unit_id -> position_id
-    // =========================================================
+    // Unit and Position determine when the dropdowns open, not which options are available.
     else if (type === "positions") {
       if (!unitId) {
-        return NextResponse.json(
-          { message: "unit_id is required" },
-          { status: 400 }
-        );
+        return NextResponse.json({ message: "unit_id is required" }, { status: 400 });
       }
 
-      const result = await supabaseAdmin
-        .from("unit_positions")
-        .select(`
-          position_id,
-          positions (
-            id,
-            position_name
-          )
-        `)
-        .eq("unit_id", unitId);
-
-      if (result.error) {
-        error = result.error;
-      } else {
-        data = (result.data || [])
-          .map((item) => item.positions)
-          .filter(Boolean)
-          .filter(
-            (item, index, self) =>
-              index === self.findIndex((x) => x.id === item.id)
-          )
-          .sort((a, b) =>
-            a.position_name.localeCompare(
-              b.position_name,
-              "th"
-            )
-          );
-      }
+      data = await loadActiveOptions(
+        "positions",
+        "id, position_name, position_family_id, job_id",
+        "position_name"
+      );
+      data.sort((a, b) => a.position_name.localeCompare(b.position_name, "th"));
     }
-
-    // =========================================================
-    // Position Levels
-    // =========================================================
     else if (type === "position_levels") {
       if (!positionId) {
-        return NextResponse.json(
-          { message: "position_id is required" },
-          { status: 400 }
-        );
+        return NextResponse.json({ message: "position_id is required" }, { status: 400 });
       }
 
-      const get_family = await supabaseAdmin
-        .from("positions")
-        .select("position_family_id, job_id")
-        .eq("id", positionId)
-        .single();
-
-      if (get_family.error) {
-        return NextResponse.json(
-          { message: get_family.error.message },
-          { status: 500 }
-        );
-      }    
-
-      const result = await supabaseAdmin
-        .from("position_family_levels")
-        .select(`
-            position_level_id,
-            position_levels (
-                id,
-                level_code,
-                sort_order
-            )
-        `)
-        .eq(
-            "position_family_id",
-            get_family.data.position_family_id
-        );
-
-      if (result.error) {
-        error = result.error;
-      } else {
-        const position_levels = (result.data || [])
-          .map((item) => item.position_levels)
-          .filter(Boolean)
-          .sort(
-            (a, b) =>
-              Number(a.sort_order || 0) -
-              Number(b.sort_order || 0)
-          );
-
-        data = {
-          position_family_id: get_family.data.position_family_id || null,
-          job_id: get_family.data.job_id || null,
-          position_levels,
-        };
-      }
+      data = await loadActiveOptions("position_levels", "id, level_code, sort_order", "sort_order");
     }
 
     // =========================================================

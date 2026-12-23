@@ -4,6 +4,7 @@ import type { EmploymentAttachmentKey } from "@/components/employment_contract_a
 export type AttachmentOptions = {
   orientationDate?: string;
   orientationLocation?: string;
+  businessDate?: string;
   businessRate?: number;
   briefedById?: string;
   witnessOneId?: string;
@@ -47,6 +48,13 @@ export function parseAttachmentOptions(keys: readonly EmploymentAttachmentKey[],
     options.orientationLocation = location;
   }
   if (keys.includes("business_agreement_letter")) {
+    const date = input.businessDate;
+    if (date !== undefined) {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+        || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+        return { error: "กรุณาเลือกวันที่ทำข้อตกลงให้ถูกต้อง" } as const;
+      options.businessDate = date;
+    }
     const rate = input.businessRate;
     const amount = typeof rate === "string" || typeof rate === "number" ? String(rate).trim() : "";
     if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(amount)

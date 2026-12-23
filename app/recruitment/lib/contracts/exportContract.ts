@@ -182,6 +182,9 @@ export async function renderContractBundle(
       const definition = getEmploymentAttachmentDefinition(key);
       if (!definition?.available) throw new Error(`เอกสารแนบ ${key} ยังไม่มี template`);
       let input = attachmentInput;
+      if (key === "business_agreement_letter" && options.businessDate) {
+        input = { ...attachmentInput, contractDate: options.businessDate };
+      }
       if (key === "welfare_notice" && welfare?.ok) {
         input = { ...attachmentInput, ...welfare.fields };
       } else if (applicationId && key === "orientation_acknowledgement") {

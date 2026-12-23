@@ -242,7 +242,7 @@ export default function EmployeeListCard({
       return;
     }
     if (form.comingSoon) return;
-    if (["income_certificate", "internal_management_authority", "orientation_acknowledgement", "business_agreement_letter", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
+    if (["resignation", "income_certificate", "internal_management_authority", "orientation_acknowledgement", "business_agreement_letter", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
       setSelectedFormKey(form.key);
       return;
     }

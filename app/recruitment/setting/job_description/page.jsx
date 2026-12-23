@@ -253,7 +253,7 @@ export default function JobDescriptionPage({ initialData }) {
                 />
               </Space>
 
-              <Space size="small" direction="vertical" align="start">
+              <Space size="small" orientation="vertical" align="start">
                 <Text style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>
                   ตำแหน่งงาน
                 </Text>

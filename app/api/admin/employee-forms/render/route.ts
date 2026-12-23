@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getActiveContractSigners } from "@/app/recruitment/lib/contracts/contractData";
+import { renderResignationForm } from "@/components/employment_contract_attachments/resignation_form";
+import { compensationInput, employeeDivision } from "../shared";
 import { personChoice, samePersonName } from "@/components/employment_contract_attachments/personChoice";
 import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
 import { supabaseAdmin } from "@/lib/supabaseServer";
@@ -32,15 +35,38 @@ async function getPerson(id: string, guard: AdminGuard) {
   return { id, name: employeeName(person), position: person.positions?.position_name || "", department: person.departments?.department_name || "", level: person.position_levels?.level_code || "", photoPath: person.employee_photo_path || null };
 }
 
+async function businessSigners() {
+  return (await getActiveContractSigners()).map(row => ({
+    id: row.id,
+    name: row.nameTH?.trim() || row.nameEN?.trim() || "",
+    position: row.positionTH?.trim() || row.positionEN?.trim() || "",
+  })).filter(row => row.name);
+}
+
 export async function GET(request: Request) {
   const guard = await authorizeEmployeeForms();
   if (!guard) return NextResponse.json({ error: "ไม่มีสิทธิ์ใช้งานเอกสาร" }, { status: 403 });
   try {
     const params = new URL(request.url).searchParams;
+    if (params.get("kind") === "resignation" && params.get("employeeId")) {
+      const record = await getEmployeeWithCompensation(params.get("employeeId")!, guard);
+      if (!record) return NextResponse.json({ error: "ไม่พบพนักงาน" }, { status: 404 });
+      if (!record.compensation) return NextResponse.json({ error: "ไม่พบข้อมูลค่าตอบแทน" }, { status: 409 });
+      return NextResponse.json({ employee: {
+        employeeNameTh: employeeName(record.employee),
+        companyName: record.company?.company_name_th || record.company?.company_name_en || "",
+        salary: compensationInput(record.compensation).salary,
+      } }, { headers: { "Cache-Control": "private, no-store" } });
+    }
     if (params.get("kind") === "business_agreement_letter" && params.get("employeeId")) {
       const record = await getEmployeeWithCompensation(params.get("employeeId")!, guard);
       if (!record) return NextResponse.json({ error: "ไม่พบพนักงาน" }, { status: 404 });
-      return NextResponse.json({ businessRate: businessRateFromCompensation(record.compensation) }, { headers: { "Cache-Control": "private, no-store" } });
+      return NextResponse.json({
+        contractNo: record.employee.contract_number || "",
+        businessRate: businessRateFromCompensation(record.compensation),
+        signers: await businessSigners(),
+        employeeAddressTh: buildAttachmentInput(record.employee, record.company).employeeAddressTh,
+      }, { headers: { "Cache-Control": "private, no-store" } });
     }
     return NextResponse.json(await searchEmployees(guard, params.get("q") || ""), { headers: { "Cache-Control": "private, no-store" } });
   } catch {
@@ -74,6 +100,26 @@ export async function POST(request: Request) {
       return { name: choice.name, position: "", department: "", level: "" };
     }
 
+    if (kind === "resignation") {
+      if (!record.compensation) return NextResponse.json({ error: "ไม่พบข้อมูลค่าตอบแทน" }, { status: 409 });
+      const manager = await resolvePerson(body.directManagerId, body.directManagerName);
+      if (!manager?.name || !body.finalPay) return NextResponse.json({ error: "กรุณาตรวจสอบหัวหน้างานและข้อมูลเงินงวดสุดท้าย" }, { status: 400 });
+      const { employee, company, compensation } = record;
+      const bytes = await renderResignationForm({
+        employeeNameTh: employeeName(employee),
+        employeeCode: employee.employee_code || "",
+        nickname: employee.nickname_th || employee.nick_name || "",
+        position: employee.positions?.position_name || "",
+        level: employee.position_levels?.level_code || "",
+        companyName: company?.company_name_th || company?.company_name_en || "",
+        department: employee.departments?.department_name || "",
+        divisionUnit: employeeDivision(employee),
+        startDate: employee.start_work_date || employee.hire_date || "",
+        ...compensationInput(compensation),
+      }, body, manager.name);
+      return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=Resignation-Form.pdf", "Cache-Control": "private, no-store" } });
+    }
+
     if (kind === "internal_management_authority") {
       const form = body as AuthorityForm;
       if (!validForm(form)) return NextResponse.json({ error: "กรุณากรอกวันที่ ผู้อนุมัติ สิทธิ์ และขอบเขตให้ครบถ้วน" }, { status: 400 });
@@ -93,9 +139,22 @@ export async function POST(request: Request) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.orientationDate || "")) || !String(body.orientationLocation || "").trim()) return NextResponse.json({ error: "กรุณาระบุวันที่และสถานที่ปฐมนิเทศ" }, { status: 400 });
       result = await renderOrientationAcknowledgement({ ...inputBase, orientationDate: body.orientationDate, orientationLocation: body.orientationLocation });
     } else if (kind === "business_agreement_letter") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date)
+        return NextResponse.json({ error: "กรุณาระบุวันที่ทำข้อตกลงให้ถูกต้อง" }, { status: 400 });
       const rate = numericRate(body.businessRate);
       if (rate === null || rate === undefined) return NextResponse.json({ error: "กรุณาระบุอัตราค่าตอบแทนเป็นตัวเลขตั้งแต่ 0 ขึ้นไป" }, { status: 400 });
-      result = await renderBusinessAgreementLetter({ ...inputBase, businessRate: rate, businessRateWords: `${numberToThaiBahtText(rate)} / ${numberToEnglishBahtText(rate)}` });
+      const contractNo = inputBase.contractNo || String(body.contractNo || "").trim();
+      if (!contractNo || contractNo.length > 100 || /[\r\n]/.test(contractNo))
+        return NextResponse.json({ error: "กรุณาระบุเลขสัญญาจ้าง" }, { status: 400 });
+      const signer = (await businessSigners()).find(row => row.id === body.signerId);
+      if (!signer) return NextResponse.json({ error: "กรุณาเลือกผู้ลงนามที่ใช้งานอยู่" }, { status: 422 });
+      const employeeAddressTh = (typeof body.employeeAddressTh === "string" && body.employeeAddressTh.trim())
+        || inputBase.employeeAddressTh;
+      result = await renderBusinessAgreementLetter({
+        ...inputBase, contractNo, signerName: signer.name, signerPosition: signer.position,
+        employeeAddressTh, businessRate: rate,
+        businessRateWords: `${numberToThaiBahtText(rate)} / ${numberToEnglishBahtText(rate)}`,
+      });
     } else if (kind === "driving_accident") {
       const person = await resolvePerson(body.briefedById, body.briefedByName);
       if (!person?.name) return NextResponse.json({ error: "กรุณาเลือกหัวหน้าแผนกหรือผู้ชี้แจง" }, { status: 400 });

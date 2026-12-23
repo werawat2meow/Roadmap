@@ -21,7 +21,7 @@ function mapEmployee(employee: NonNullable<Awaited<ReturnType<typeof getEmployee
     nickname: employee.nickname_th || employee.nick_name || "",
     position: employee.position?.position_name || "",
     level: employee.level?.level_code || "",
-    branchCode: employee.branch?.branch_code || "",
+    companyName: employee.company?.company_name_th || employee.company?.company_name_en || "",
     department: employee.department?.department_name || "",
     divisionUnit: [employee.division?.division_name, employee.unit?.unit_name].filter(Boolean).join(" / "),
     startDate: employee.start_work_date || employee.hire_date || "",

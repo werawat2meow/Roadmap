@@ -1,6 +1,7 @@
 import { withActivity } from "@/app/recruitment/lib/activity/server";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { ensureUnitPosition, resolvePosition } from "../positionBinding";
 function toNumberOrNull(value) {
   if (value === "" || value === null || value === undefined) return null;
   const n = Number(value);
@@ -79,8 +80,27 @@ async function handlePUT(request, { params }) {
 
     const body = await request.json();
 
+    if (body.position_mode === "existing" && !body.unit_id) {
+      return NextResponse.json({ message: "กรุณาเลือก Unit" }, { status: 400 });
+    }
+
+    const positionId = await resolvePosition({
+      positionsId: body.positions_id,
+      positionName:
+        body.position_mode === "special"
+          ? body.special_position_name
+          : body.position_name,
+    });
+
+    if (body.position_mode === "existing") {
+      await ensureUnitPosition({
+        unitId: body.unit_id,
+        positionId,
+      });
+    }
+
     const descriptionPayload = {
-      positions_id: body.positions_id,
+      positions_id: positionId,
       department_id: body.department_id,
       division_id: body.division_id,
       unit_id: body.unit_id,
@@ -183,7 +203,7 @@ async function handlePUT(request, { params }) {
         { status: 500 },
       );
 
-    if (requirements.length) {
+    if (responsibilities.length) {
       const { error } = await supabaseAdmin
         .from("recruit_job_description_responsibilities")
         .insert(responsibilities);
@@ -208,7 +228,7 @@ async function handlePUT(request, { params }) {
         { status: 500 },
       );
 
-    if (requirements.length) {
+    if (benefits.length) {
       const { error } = await supabaseAdmin
         .from("recruit_job_description_benefits")
         .insert(benefits);
@@ -225,21 +245,7 @@ async function handlePUT(request, { params }) {
 async function handleDELETE(_request, { params }) {
   const { id } = await params;
 
-  {
-    const { error: deleteError } = await supabaseAdmin.from("recruit_job_description_requirements").delete().eq("job_description_id", id);
-    if (deleteError) return NextResponse.json({ message: deleteError.message }, { status: 500 });
-  }
-
-  {
-    const { error: deleteError } = await supabaseAdmin.from("recruit_job_description_responsibilities").delete().eq("job_description_id", id);
-    if (deleteError) return NextResponse.json({ message: deleteError.message }, { status: 500 });
-  }
-
-  {
-    const { error: deleteError } = await supabaseAdmin.from("recruit_job_description_benefits").delete().eq("job_description_id", id);
-    if (deleteError) return NextResponse.json({ message: deleteError.message }, { status: 500 });
-  }
-
+  // ON DELETE CASCADE removes branches, requirements, responsibilities and benefits.
   const { error } = await supabaseAdmin
     .from("recruit_job_description")
     .delete()

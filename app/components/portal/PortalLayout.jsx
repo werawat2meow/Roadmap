@@ -17,6 +17,7 @@ import { PORTAL_SIDEBAR, } from "@/app/admin/components/portal/portalLayoutConfi
 
 export default function AdminLayout({
   children,
+  Sidebar = PortalSidebar,
 }) {
   const router = useRouter();
 
@@ -232,7 +233,7 @@ export default function AdminLayout({
           Sidebar
       =================================================== */}
 
-      <PortalSidebar
+      <Sidebar
         user={user}
         collapsed={collapsed}
         setCollapsed={

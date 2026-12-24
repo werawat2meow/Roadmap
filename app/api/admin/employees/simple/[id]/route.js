@@ -7,6 +7,7 @@ import {
   reserveEmployeeCode,
 } from "@/lib/employee/employeeCodeGenerator";
 import { getLatestEmployeeResignationReason, recordEmployeeResignation } from "@/lib/employee/employeeStatusChangeHistory";
+import { checkEmployeeName } from "@/lib/employee/duplicateEmployeeName";
 import { canSelectWorkBranch, normalizeCitizenId, normalizeCompensationComponents, saveCompensationComponents } from "@/lib/employee/createSimpleEmployee";
 
 const value = (input) => String(input ?? "").trim();
@@ -34,7 +35,7 @@ export async function GET(_request, { params }) {
   try {
     const { id } = await params;
     const employee = await getOne("employees", id,
-      "id,employee_code,employee_status_id,first_name_th,middle_name_th,last_name_th,first_name_en,middle_name_en,last_name_en,nickname_th,nick_name,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
+      "id,employee_code,employee_status_id,first_name_th,middle_name_th,last_name_th,first_name_en,middle_name_en,last_name_en,nickname_th,nick_name,title_id,gender_id,nationality_id,birth_date,citizen_id,passport_no,mobile_phone,line_id,home_phone,work_phone,current_address_no,current_moo,current_soi,current_street,current_subdistrict,current_district,current_province,current_postcode,current_province_code,current_district_code,current_subdistrict_code,start_work_date,hire_date,resignation_date,branch_id,department_id,division_id,unit_id,position_id,position_level_id,supervisor_employee_id,employee_photo_url,employee_photo_path,company_id,branch_group_id");
     if (!employee) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(employee)) return fail("ไม่มีสิทธิ์ดูพนักงานคนนี้", 403);
     const { data: codes, error } = await supabaseAdmin.from("employee_legacy_codes")
@@ -66,10 +67,15 @@ export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
     const current = await getOne("employees", id,
-      "id,employee_code,employee_status_id,company_id,branch_group_id,branch_id,department_id,division_id,unit_id,start_work_date,hire_date");
+      "id,employee_code,first_name_th,last_name_th,employee_status_id,company_id,branch_group_id,branch_id,department_id,division_id,unit_id,start_work_date,hire_date");
     if (!current) return fail("ไม่พบพนักงาน", 404);
     if (!guard.canAccessEmployee(current)) return fail("ไม่มีสิทธิ์แก้ไขพนักงานคนนี้", 403);
     const body = await request.json();
+    const supervisorId = nullable(body.supervisor_employee_id);
+    if (supervisorId === id) return fail("ไม่สามารถเลือกพนักงานเป็นหัวหน้างานของตัวเองได้");
+    if (supervisorId && !(await getOne("employees", supervisorId, "id"))) {
+      return fail("ไม่พบข้อมูลหัวหน้างานที่เลือก");
+    }
     const citizenId = normalizeCitizenId(body.citizen_id);
     const resignedStatus = await getOne("employee_statuses", body.employee_status_id, "id,status_code");
     const isResigned = String(resignedStatus?.status_code || "").toUpperCase() === "RESIGNED";
@@ -170,6 +176,8 @@ export async function PATCH(request, { params }) {
       if (takenError) throw takenError;
       if (taken?.length) return fail(`รหัสเก่า ${taken[0].legacy_code} ถูกใช้แล้ว`, 409);
     }
+    const duplicate = await checkEmployeeName(body, guard, current);
+    if (duplicate) return duplicate;
     const { data: oldCodes, error: oldError } = await supabaseAdmin.from("employee_legacy_codes")
       .select("legacy_code").eq("employee_id", id);
     if (oldError) throw oldError;
@@ -261,6 +269,7 @@ export async function PATCH(request, { params }) {
       title_id: nullable(body.title_id), gender_id: nullable(body.gender_id), birth_date: nullable(body.birth_date),
       nationality_id: nullable(body.nationality_id), citizen_id: citizenId, passport_no: nullable(body.passport_no),
       mobile_phone: nullable(body.mobile_phone), home_phone: nullable(body.home_phone),
+      line_id: nullable(body.line_id),
       ...(Object.hasOwn(body, "work_phone") ? { work_phone: nullable(body.work_phone) } : {}),
       current_address_no: nullable(body.current_address_no), current_moo: nullable(body.current_moo),
       current_soi: nullable(body.current_soi), current_street: nullable(body.current_street),
@@ -275,6 +284,7 @@ export async function PATCH(request, { params }) {
       company_id: branch.company_id, branch_group_id: branch.group_id, branch_id: branch.id,
       ...(updateWorkBranch ? { work_branch_id: workBranchId } : {}),
       department_id: department.id, division_id: nullable(body.division_id), unit_id: nullable(body.unit_id),
+      supervisor_employee_id: supervisorId,
       position_id: position.id, position_family_id: position.position_family_id,
       job_id: position.job_id, position_level_id: level.id,
       employee_photo_url: nullable(body.employee_photo_url), employee_photo_path: nullable(body.employee_photo_path),

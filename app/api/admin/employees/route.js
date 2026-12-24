@@ -1844,6 +1844,16 @@ export async function GET(req) {
       "employment_type_id"
     );
 
+    const startWorkDateFrom = getFilterValue(
+      searchParams,
+      "start_work_date_from"
+    );
+
+    const startWorkDateTo = getFilterValue(
+      searchParams,
+      "start_work_date_to"
+    );
+
     const genderId = getFilterValue(
       searchParams,
       "gender_id"
@@ -1935,6 +1945,15 @@ export async function GET(req) {
         statusValidationError,
         { status: 400 }
       );
+    }
+
+    const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+    if ((startWorkDateFrom && !validDate(startWorkDateFrom)) ||
+        (startWorkDateTo && !validDate(startWorkDateTo))) {
+      return errorResponse("รูปแบบวันที่เริ่มงานไม่ถูกต้อง", { status: 400 });
+    }
+    if (startWorkDateFrom && startWorkDateTo && startWorkDateFrom > startWorkDateTo) {
+      return errorResponse("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด", { status: 400 });
     }
 
     /* =====================================================
@@ -2043,6 +2062,9 @@ export async function GET(req) {
       if (unitId) {
         query = query.eq("unit_id", unitId);
       }
+
+      if (startWorkDateFrom) query = query.gte("start_work_date", startWorkDateFrom);
+      if (startWorkDateTo) query = query.lte("start_work_date", startWorkDateTo);
 
       if (positionFamilyId) {
         query = query.eq("position_family_id", positionFamilyId);

@@ -52,6 +52,7 @@ const paths: Record<string, string> = {
   nationalities: "nationalities",
   salaryComponents: "salary-components",
   banks: "banks",
+  employees: "employees",
 };
 const initial = {
   employee_code: "",
@@ -73,6 +74,7 @@ const initial = {
   citizen_id: "",
   passport_no: "",
   mobile_phone: "",
+  line_id: "",
   home_phone: "",
   work_phone: "",
   current_address_no: "",
@@ -92,6 +94,7 @@ const initial = {
   start_work_date: "",
   branch_id: "",
   work_branch_id: "",
+  supervisor_employee_id: "",
   department_id: "",
   division_id: "",
   unit_id: "",
@@ -238,6 +241,14 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
   const departments = lists.departments || [];
   const divisions = lists.divisions || [];
   const units = lists.units || [];
+  const supervisorOptions = (lists.employees || [])
+    .filter((item) => String(item.id) !== String(employeeId || ""))
+    .map((item) => ({
+      value: String(item.id),
+      label: [item.first_name_th, item.last_name_th]
+        .filter(Boolean)
+        .join(" ") || [item.first_name_en, item.last_name_en].filter(Boolean).join(" "),
+    }));
   const levels = (lists.levels || []).filter((item: Item) =>
     /^P\d+$/i.test(item.level_code || ""),
   );
@@ -330,7 +341,7 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
         if (!exporting) setSaved(snapshot);
         return;
       }
-      const response = await fetch(
+      const saveEmployee = (confirmDuplicateName?: string) => fetch(
         employeeId
           ? `/api/admin/employees/simple/${encodeURIComponent(employeeId)}`
           : "/api/admin/employees/simple",
@@ -339,6 +350,7 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...form,
+            confirmDuplicateName,
             work_branch_id: form.work_branch_id || form.branch_id,
             ...(contractMode ? { contract_119: true, employee_code: undefined } : {}),
             middle_name_th: contractMode ? form.middle_name_th : undefined,
@@ -358,7 +370,31 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
           }),
         },
       );
-      const json = await response.json();
+      let response = await saveEmployee();
+      let json = await response.json();
+      if (response.status === 409 && json.code === "DUPLICATE_EMPLOYEE_NAME") {
+        const { default: Swal } = await import("sweetalert2");
+        const result = await Swal.fire({
+          icon: "warning",
+          titleText: json.error,
+          text: [form.first_name_th + " " + form.last_name_th, ...json.details,
+            "กรุณาตรวจสอบข้อมูลเดิมก่อนบันทึก"].join("\n"),
+          showCancelButton: true,
+          focusCancel: true,
+          cancelButtonText: "กลับไปตรวจสอบ",
+          confirmButtonText: "ยืนยันว่าเป็นคนละคนและบันทึกต่อ",
+          buttonsStyling: false,
+          customClass: {
+            htmlContainer: "whitespace-pre-line",
+            actions: "gap-3",
+            confirmButton: "cursor-pointer rounded-xl bg-gradient-to-r from-emerald-600 to-green-800 px-4 py-3 font-semibold text-white shadow-md hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700",
+            cancelButton: "cursor-pointer rounded-xl bg-gradient-to-r from-rose-600 to-red-800 px-4 py-3 font-semibold text-white shadow-md hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700",
+          },
+        });
+        if (!result.isConfirmed) return;
+        response = await saveEmployee(json.confirmation);
+        json = await response.json();
+      }
       if (!response.ok || !json.success)
         throw new Error(json.error || "บันทึกไม่สำเร็จ");
       if (contractExport) {
@@ -832,6 +868,7 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
                 </label>
                 {input("เลขพาสปอร์ต", "passport_no")}
                 {input("เบอร์โทรศัพท์มือถือ", "mobile_phone", false, "tel")}
+                {input("LINE ID", "line_id")}
                 {input("เบอร์โทรศัพท์บ้าน", "home_phone", false, "tel")}
                 {contractMode && input("เบอร์โทรศัพท์ที่ทำงาน", "work_phone", false, "tel")}
                 <label className="block text-sm font-semibold text-slate-900">
@@ -1091,6 +1128,30 @@ export function EmployeeForm({ employeeId, contractExport }: { employeeId?: stri
                   lists.branches || [],
                   "branch_name",
                 )}
+                <label className="block text-sm font-semibold text-slate-900">
+                  หัวหน้างาน
+                  <div className="mt-2 w-full">
+                    <Select
+                      showSearch
+                      allowClear
+                      value={form.supervisor_employee_id || undefined}
+                      placeholder="ค้นหาหรือเลือกหัวหน้างาน"
+                      optionFilterProp="label"
+                      filterOption={(input, option) =>
+                        String(option?.label || "")
+                          .toLowerCase()
+                          .includes(input.toLowerCase())
+                      }
+                      onChange={(value) =>
+                        change("supervisor_employee_id", value || "")
+                      }
+                      options={supervisorOptions}
+                      size="large"
+                      className="!h-12 !w-full"
+                      style={{ width: "100%", height: "48px" }}
+                    />
+                  </div>
+                </label>
                 {form.position_id === "__new__" && (
                   <div className="lg:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
                     {input("ชื่อตำแหน่งใหม่", "new_position_name", true)}

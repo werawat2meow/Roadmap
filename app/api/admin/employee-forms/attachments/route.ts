@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     const companyBrand = key === "foreign_work_permit" && employee.company_id
       ? (await supabaseAdmin
         .from("companies")
-        .select("address, logo_path, logo_url")
+        .select("address, logo_path, logo_url, phone, email, website")
         .eq("id", employee.company_id)
         .maybeSingle()).data
       : null;
@@ -71,7 +71,7 @@ export async function GET(request: Request) {
       contractDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }),
     };
     const pdf = key === "foreign_work_permit"
-      ? await renderForeignWorkPermit(input)
+      ? await renderForeignWorkPermit(input, companyBrand)
       : await renderEmploymentAttachment(key as EmploymentAttachmentKey, input);
     return new Response(new Uint8Array(pdf.buffer), { headers: {
       "Content-Type": "application/pdf",

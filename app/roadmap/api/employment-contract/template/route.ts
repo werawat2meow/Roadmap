@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const file = await readFile(
-      path.join(process.cwd(), "app", "doc_template", "Contract.pdf"),
+      path.join(process.cwd(), "app", "doc_template", "Employment Contract.pdf"),
     );
 
     return new Response(file, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": "inline; filename=\"Contract.pdf\"",
+        "Content-Disposition": "inline; filename=\"Employment Contract.pdf\"",
         "Cache-Control": "no-store",
       },
     });

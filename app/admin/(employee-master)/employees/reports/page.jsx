@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DatePicker } from "antd";
+import dayjs from "dayjs";
 import {
   ArrowUpFromLine,
   ClipboardCheck,
@@ -351,22 +353,24 @@ export default function EmployeeReportsMenuPage() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
                 <label className="text-sm font-semibold text-slate-700">
                   ตั้งแต่วันที่
-                  <input
-                    type="date"
-                    value={filters.from}
-                    onChange={(event) =>
-                      updateFilter("from", event.target.value)
+                  <DatePicker
+                    value={filters.from ? dayjs(filters.from) : null}
+                    format="DD/MM/YYYY"
+                    onChange={(value) =>
+                      updateFilter("from", value ? value.format("YYYY-MM-DD") : "")
                     }
-                    className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+                    className="!mt-1.5 !h-10 !w-full !rounded-xl !border-slate-200 !bg-white/90 !px-3 text-sm font-normal shadow-none hover:!border-emerald-500 focus-within:!border-emerald-500 focus-within:!shadow-[0_0_0_4px_rgba(209,250,229,1)]"
                   />
                 </label>
                 <label className="text-sm font-semibold text-slate-700">
                   ถึงวันที่
-                  <input
-                    type="date"
-                    value={filters.to}
-                    onChange={(event) => updateFilter("to", event.target.value)}
-                    className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white/90 px-3 text-sm font-normal outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+                  <DatePicker
+                    value={filters.to ? dayjs(filters.to) : null}
+                    format="DD/MM/YYYY"
+                    onChange={(value) =>
+                      updateFilter("to", value ? value.format("YYYY-MM-DD") : "")
+                    }
+                    className="!mt-1.5 !h-10 !w-full !rounded-xl !border-slate-200 !bg-white/90 !px-3 text-sm font-normal shadow-none hover:!border-emerald-500 focus-within:!border-emerald-500 focus-within:!shadow-[0_0_0_4px_rgba(209,250,229,1)]"
                   />
                 </label>
                 <SelectField

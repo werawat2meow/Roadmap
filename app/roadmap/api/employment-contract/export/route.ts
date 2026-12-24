@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
-import { inflateSync } from "node:zlib";
 import path from "node:path";
-import { PDFDocument, PDFName, PDFRawStream, rgb } from "pdf-lib";
+import { PDFDocument, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 import { getCurrentRoadmapAccess } from "@/lib/roadmap/permissions";
@@ -75,78 +74,6 @@ async function one(
   return data;
 }
 
-function drawField(
-  page: any,
-  font: any,
-  text: string,
-  x: number,
-  y: number,
-  width: number,
-  size = 8,
-  height = size + 7,
-) {
-  if (!text) return;
-  void height;
-  page.drawText(text.slice(0, 120), {
-    x,
-    y,
-    size,
-    font,
-    color: rgb(0.06, 0.28, 0.72),
-    maxWidth: width,
-  });
-}
-
-function drawLines(
-  page: any,
-  font: any,
-  lines: string[],
-  x: number,
-  y: number,
-  width: number,
-  size = 8,
-  lineHeight = 11,
-) {
-  const visible = lines.filter(Boolean).slice(0, 3);
-  if (!visible.length) return;
-  visible.forEach((line, index) =>
-    page.drawText(line.slice(0, 120), {
-      x,
-      y: y - index * lineHeight,
-      size,
-      font,
-      color: rgb(0.06, 0.28, 0.72),
-      maxWidth: width,
-    }),
-  );
-}
-
-function removeSampleBlueText(pdf: PDFDocument) {
-  for (const page of pdf.getPages()) {
-    const contents = page.node.Contents();
-    if (!(contents instanceof PDFRawStream)) continue;
-
-    const source = Buffer.from(contents.getContents());
-    let decoded: string;
-    try {
-      decoded = inflateSync(source).toString("latin1");
-    } catch {
-      decoded = source.toString("latin1");
-    }
-
-    const cleaned = decoded.replace(/q\r?\n[\s\S]*?ET\r?\nQ/g, (block) => {
-      if (!block.includes("0.184 0.357 0.718 rg")) return block;
-      return block
-        .replace(/\[[\s\S]*?\]\s*TJ/g, "[] TJ")
-        .replace(/\([^)]*\)\s*Tj/g, "() Tj");
-    });
-    const stream = PDFRawStream.of(
-      pdf.context.obj({}),
-      Buffer.from(cleaned, "latin1"),
-    );
-    page.node.set(PDFName.of("Contents"), pdf.context.register(stream));
-  }
-}
 
 export async function GET(request: Request) {
   try {
@@ -427,9 +354,8 @@ export async function GET(request: Request) {
       if (employeeUpdateError) throw employeeUpdateError;
     }
     const pdf = await PDFDocument.load(
-      await readFile(path.join(process.cwd(), "app", "doc_template", "Contract.pdf")),
+      await readFile(path.join(process.cwd(), "app", "doc_template", "Employment Contract.pdf")),
     );
-    removeSampleBlueText(pdf);
     pdf.registerFontkit(fontkit);
     const font = await pdf.embedFont(
       await readFile(
@@ -447,86 +373,73 @@ export async function GET(request: Request) {
     );
     const logo = await fetchImageAsBuffer(logoSource || null);
     if (logo) {
-      first.drawRectangle({
-        x: 42,
-        y: 764,
-        width: 64,
-        height: 38,
-        color: rgb(1, 1, 1),
-        opacity: 0.98,
-      });
       const embeddedLogo =
         logo.contentType === "image/png"
           ? await pdf.embedPng(logo.buffer)
           : await pdf.embedJpg(logo.buffer);
-      const scale = Math.min(54 / embeddedLogo.width, 30 / embeddedLogo.height);
+      const scale = Math.min(60 / embeddedLogo.width, 36 / embeddedLogo.height);
       first.drawImage(embeddedLogo, {
-        x: 47 + (54 - embeddedLogo.width * scale) / 2,
-        y: 768 + (30 - embeddedLogo.height * scale) / 2,
+        x: 43 + (60 - embeddedLogo.width * scale) / 2,
+        y: 798 + (36 - embeddedLogo.height * scale) / 2,
         width: embeddedLogo.width * scale,
         height: embeddedLogo.height * scale,
       });
     }
 
-    // Coordinates are tied to the supplied A4 template. The template remains
-    // untouched; white masks only cover its sample values before drawing data.
-    drawField(first, font, fields.contractNo, 152.78, 739.9, 120, 9, 16);
-    drawField(first, font, fields.contractDate, 407.83, 739.9, 125, 9, 16);
-    drawField(first, font, fields.companyNameTh, 152.78, 683.02, 390, 9, 15);
-    drawField(first, font, fields.companyNameEn, 152.78, 669.94, 390, 8, 14);
-    drawLines(
-      first,
-      font,
-      fields.companyAddress.split(/\r?\n|(?<=\d{5})\s+/),
-      152.78,
-      649.78,
-      390,
-      8,
-      13,
-    );
-    drawField(first, font, fields.taxId, 152.78, 621.58, 160, 9, 15);
-    drawField(first, font, fields.companyPhone, 407.83, 621.58, 140, 9, 15);
-    drawField(first, font, fields.signerNameTh, 152.78, 592.78, 150, 9, 15);
-    drawField(first, font, fields.signerPosition, 407.83, 592.78, 140, 9, 15);
-    // These coordinates match the current blank Contract.pdf layout.
-    drawField(first, font, fields.employeeNameTh, 163.46, 531.79, 145, 9, 15);
-    drawField(first, font, fields.nickname, 407.83, 531.79, 140, 9, 15);
-    drawField(first, font, fields.employeeNameEn, 163.46, 503.11, 145, 9, 15);
-    drawField(first, font, fields.nationality, 407.83, 503.11, 140, 9, 15);
-    drawField(first, font, fields.idOrPassport, 163.46, 467.95, 145, 9, 15);
-    drawField(first, font, fields.employeePhone, 407.83, 467.95, 140, 9, 15);
-    drawLines(
-      first,
-      font,
-      [fields.employeeAddress],
-      163.46,
-      432.79,
-      390,
-      8,
-      13,
-    );
-    drawField(first, font, fields.position, 163.46, 371.81, 140, 9, 15);
-    drawField(first, font, fields.level, 407.83, 371.81, 140, 9, 15);
-    drawField(first, font, fields.department, 163.46, 343.13, 140, 9, 15);
-    drawField(first, font, fields.divisionUnit, 407.83, 343.13, 140, 9, 15);
-    drawField(first, font, fields.startDate, 163.46, 314.45, 140, 9, 15);
-    drawField(
-      first,
-      font,
-      fields.previousContractReference,
-      163.46,
-      285.77,
-      390,
-      9,
-      15,
-    );
-    drawField(first, font, fields.salary, 134.18, 207.29, 80, 9, 15);
-    drawField(first, font, fields.positionAllowance, 284, 207.29, 80, 9, 15);
-    drawField(first, font, fields.livingAllowance, 488, 207.29, 70, 9, 15);
-    drawField(first, font, fields.fuelAllowance, 134.18, 178.6, 80, 9, 15);
-    drawField(first, font, fields.specialAllowance, 284, 178.6, 180, 9, 15);
-    drawField(first, font, fields.otherAllowance, 488, 178.6, 70, 9, 15);
-    drawField(first, font, fields.totalCompensation, 134.18, 149.9, 80, 9, 15);
+    const last = pdf.getPage(4);
+    const color = rgb(0.1, 0.23, 0.42);
+
+    // Cell coordinates measured from the upper left of the A4 template, in points.
+    function cell(value: string, left: number, right: number, top: number, bottom: number, size = 8.5, page = first) {
+      const text = String(value ?? "").replace(/\s+/g, " ").trim();
+      if (!text) return;
+      const width = right - left - 10;
+      const measure = (s: string) => font.widthOfTextAtSize(s, 1);
+      let lines = [text];
+      if (measure(text) * size > width && bottom - top >= 25) {
+        const words = [...new Intl.Segmenter("th", { granularity: "word" }).segment(text)];
+        const split = words.reduce((best, word) =>
+          Math.abs(word.index - text.length / 2) < Math.abs(best - text.length / 2) ? word.index : best, 0);
+        if (split) lines = [text.slice(0, split).trim(), text.slice(split).trim()];
+      }
+      const actual = Math.min(size, width / Math.max(...lines.map(measure)));
+      lines.forEach((line, i) => {
+        const center = (top + bottom) / 2 + (i - (lines.length - 1) / 2) * actual * 1.35;
+        page.drawText(line, { x: left + 5 + (width - measure(line) * actual) / 2,
+          y: page.getHeight() - center - actual * 0.32, size: actual, font, color });
+      });
+    }
+
+    cell(fields.contractNo, 145, 298, 90, 117);
+    cell(fields.contractDate, 400, 553, 90, 117);
+    cell([fields.companyNameTh, fields.companyNameEn].filter(Boolean).join(" / "), 145, 553, 144, 171);
+    cell(fields.companyAddress, 145, 553, 171, 208);
+    cell(fields.taxId, 145, 305, 208, 235);
+    cell(fields.companyPhone, 400, 553, 208, 235);
+    cell(fields.signerNameTh, 145, 305, 235, 263);
+    cell(fields.signerPosition, 400, 553, 235, 263);
+    cell(fields.employeeNameTh, 156, 305, 289, 316);
+    cell(fields.nickname, 400, 553, 289, 316);
+    cell(fields.employeeNameEn, 156, 305, 316, 344);
+    cell(fields.nationality, 400, 553, 316, 344);
+    cell(fields.idOrPassport, 156, 305, 344, 371);
+    cell(fields.employeePhone, 400, 553, 344, 371);
+    cell(fields.employeeAddress, 156, 553, 371, 399);
+    cell(fields.position, 156, 298, 425, 452);
+    cell(fields.level, 400, 553, 425, 452);
+    cell(fields.department, 156, 298, 452, 480);
+    cell(fields.divisionUnit, 400, 553, 452, 480);
+    cell(fields.startDate, 156, 298, 480, 507);
+    cell(fields.previousContractReference, 156, 553, 507, 555);
+    cell(fields.salary, 129, 190, 581, 618);
+    cell(fields.positionAllowance, 345, 407, 581, 618);
+    cell(fields.livingAllowance, 492, 553, 581, 618);
+    cell(fields.fuelAllowance, 129, 190, 618, 646);
+    cell(fields.specialAllowance, 345, 407, 618, 646);
+    cell(fields.otherAllowance, 492, 553, 618, 646);
+    cell(fields.totalCompensation, 129, 553, 646, 673, 9);
+    cell(fields.signerNameTh, 111, 229, 368, 382, 8, last);
+    cell(fields.employeeNameTh || fields.employeeNameEn, 366, 484, 368, 382, 8, last);
 
     const bytes = await pdf.save();
     const filename = `Employment-Contract-${value(employee.employee_code || employeeId)}.pdf`;

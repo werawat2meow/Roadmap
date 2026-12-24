@@ -1,7 +1,7 @@
 "use client";
 
 import {useCallback,useEffect,useMemo,useState,} from "react";
-import {Button,Form,message,Modal,} from "antd";
+import {Button,DatePicker,Form,message,Modal,} from "antd";
 import {DownloadOutlined,TeamOutlined,} from "@ant-design/icons";
 import { usePathname, useRouter } from "next/navigation";
 import dayjs from "dayjs";
@@ -1808,6 +1808,8 @@ export default function EmployeesPage() {
   const [unitId,setUnitId] = useState("");
   const [positionLevelId,setPositionLevelId] = useState("");
   const [employeeStatusId,setEmployeeStatusId,] = useState("");
+  const [startWorkDateFrom,setStartWorkDateFrom] = useState("");
+  const [startWorkDateTo,setStartWorkDateTo] = useState("");
   const [employmentTypeId,setEmploymentTypeId,] = useState("");
   const [status, setStatus] =useState("");
   const [hasUserAccount,setHasUserAccount,] = useState("");
@@ -2081,6 +2083,9 @@ export default function EmployeesPage() {
           );
         }
 
+        if (startWorkDateFrom) params.set("start_work_date_from", startWorkDateFrom);
+        if (startWorkDateTo) params.set("start_work_date_to", startWorkDateTo);
+
         const response = await fetch(
           `/api/admin/employees?${params.toString()}`,
           {
@@ -2236,6 +2241,8 @@ export default function EmployeesPage() {
       unitId,
       positionLevelId,
       employeeStatusId,
+      startWorkDateFrom,
+      startWorkDateTo,
       employmentTypeId,
       status,
       hasUserAccount,
@@ -2333,6 +2340,9 @@ export default function EmployeesPage() {
           );
         }
 
+        if (startWorkDateFrom) params.set("start_work_date_from", startWorkDateFrom);
+        if (startWorkDateTo) params.set("start_work_date_to", startWorkDateTo);
+
         const response =
           await fetch(
             `/api/admin/employees?${params.toString()}`,
@@ -2402,6 +2412,8 @@ export default function EmployeesPage() {
       branchId,
       departmentId,
       employeeStatusId,
+      startWorkDateFrom,
+      startWorkDateTo,
       employmentTypeId,
       status,
       hasUserAccount,
@@ -3660,7 +3672,7 @@ export default function EmployeesPage() {
     setExporting(true);
     try {
       const params = new URLSearchParams({ all: "true", list_view: "false" });
-      const filterParams = { search: search.trim(), branch_id: branchId, department_id: departmentId, division_id: divisionId, unit_id: unitId, position_level_id: positionLevelId, employee_status_id: employeeStatusId };
+      const filterParams = { search: search.trim(), branch_id: branchId, department_id: departmentId, division_id: divisionId, unit_id: unitId, position_level_id: positionLevelId, employee_status_id: employeeStatusId, start_work_date_from: startWorkDateFrom, start_work_date_to: startWorkDateTo };
       Object.entries(filterParams).forEach(([key, value]) => { if (value) params.set(key, value); });
 
       const response = await fetch(`/api/admin/employees?${params.toString()}`, { cache: "no-store" });
@@ -3774,7 +3786,7 @@ export default function EmployeesPage() {
     } finally {
       setExporting(false);
     }
-  }, [branchId, departmentId, divisionId, employeeStatusId, positionLevelId, search, unitId]);
+  }, [branchId, departmentId, divisionId, employeeStatusId, positionLevelId, search, startWorkDateFrom, startWorkDateTo, unitId]);
 
   const canEditSelectedRecord = useMemo(() => {
     return Boolean(selectedRecord && canEdit);
@@ -3839,7 +3851,7 @@ export default function EmployeesPage() {
             onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             className="mb-4 w-full rounded-xl border border-slate-200 px-4 py-3 text-slate-900 placeholder:text-slate-600 outline-none focus:border-emerald-500"
           />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-8">
             <select aria-label="สังกัด" value={branchId} onChange={(event) => handleBranchChange(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900">
               <option value="">ทุกสังกัด</option>
               {scopedMasterData.branches.map((item) => <option key={item.id} value={item.id}>{item.branch_name}</option>)}
@@ -3886,6 +3898,32 @@ export default function EmployeesPage() {
                 </option>
               ))}
             </select>
+            <label className="block min-w-0 text-sm font-semibold text-slate-700">
+              ตั้งแต่วันที่เริ่มงาน
+              <DatePicker
+                value={startWorkDateFrom ? dayjs(startWorkDateFrom) : null}
+                format="DD/MM/YYYY"
+                placeholder="วัน/เดือน/ปี"
+                onChange={(value) => {
+                  setStartWorkDateFrom(value ? value.format("YYYY-MM-DD") : "");
+                  setPage(1);
+                }}
+                className="!mt-1.5 !h-12 !w-full !rounded-xl !border-slate-200 !bg-white !px-3 shadow-none hover:!border-emerald-500 focus-within:!border-emerald-500"
+              />
+            </label>
+            <label className="block min-w-0 text-sm font-semibold text-slate-700">
+              ถึงวันที่เริ่มงาน
+              <DatePicker
+                value={startWorkDateTo ? dayjs(startWorkDateTo) : null}
+                format="DD/MM/YYYY"
+                placeholder="วัน/เดือน/ปี"
+                onChange={(value) => {
+                  setStartWorkDateTo(value ? value.format("YYYY-MM-DD") : "");
+                  setPage(1);
+                }}
+                className="!mt-1.5 !h-12 !w-full !rounded-xl !border-slate-200 !bg-white !px-3 shadow-none hover:!border-emerald-500 focus-within:!border-emerald-500"
+              />
+            </label>
           </div>
         </div>
       ) : null}

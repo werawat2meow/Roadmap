@@ -516,10 +516,19 @@ export default function EmployeeListCard({
                 const disabled = form.comingSoon || levelRestricted;
                 const Icon = disabled ? Ban : form.icon;
                 const standalone = ["resignation", "income_certificate", "business_agreement_letter", "internal_management_authority"].includes(form.key);
-                if (!disabled && formEmployee?.id && (standalone || form.key === "employment-contract-119")) {
+                const attachmentKey = {
+                  "employment-certificate": "welfare_notice",
+                  "salary-adjustment": "foreign_work_permit",
+                }[form.key];
+                const opensInNewTab = Boolean(attachmentKey) || form.key === "asset-return";
+                if (!disabled && formEmployee?.id && (standalone || form.key === "employment-contract-119" || opensInNewTab)) {
                   const params = new URLSearchParams({ employeeId: formEmployee.id });
                   if (standalone) params.set("kind", form.key);
-                  const href = `/admin/employees/forms/${standalone ? "document" : "contract-119"}?${params}`;
+                  const href = attachmentKey
+                    ? `/api/admin/employee-forms/attachments?${new URLSearchParams({ employeeId: formEmployee.id, form: attachmentKey })}`
+                    : form.key === "asset-return"
+                      ? `/admin/employees/forms/asset-return?employeeId=${encodeURIComponent(formEmployee.id)}`
+                      : `/admin/employees/forms/${standalone ? "document" : "contract-119"}?${params}`;
                   return (
                     <a
                       key={form.key}

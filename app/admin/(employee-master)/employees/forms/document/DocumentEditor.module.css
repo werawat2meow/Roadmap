@@ -1,0 +1,148 @@
+.editor {
+  --line: #dce3ea;
+  --accent: #0f766e;
+  --pad: clamp(16px, 1.6vw, 26px);
+  height: calc(100dvh - 6rem);
+  min-height: 350px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  color: #16243a;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inactive { display: none; }
+.bar {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding-inline: var(--pad);
+}
+
+.bar h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.bar h2 svg, .empty svg { color: var(--accent); }
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #f1f5f8;
+  color: #52657a;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.fields {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a0afbe transparent;
+  scroll-padding-block: 20px 115px;
+  padding: var(--pad) var(--pad) 0;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.fields > form {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.fields > *, .fields form > * { flex-shrink: 0; }
+.fields label { color: #34455a; }
+.fields h3 {
+  font-weight: 700;
+  font-size: 16px;
+  margin-bottom: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.fields :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  border-color: #a1afbf;
+  color: #14263d;
+  font-weight: 400;
+}
+.fields :is(input:not([type=checkbox],[type=radio]), select, textarea) {
+  min-height: 42px;
+  padding-inline: 11px;
+  background: white;
+}
+.fields :is(input, textarea)::placeholder { color: #657387; }
+.fields input[readonly], .fields :is(input,select):disabled {
+  background: #f2f5f8;
+  border-color: var(--line);
+  color: #44546a;
+}
+.fields :is(input[type=checkbox], input[type=radio]) {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.fields label:has(input[type=checkbox],input[type=radio]) {
+  cursor: pointer;
+  border-color: var(--line);
+}
+.fields label:has(input:checked) { color: #075e59; }
+.editor :is(input, select, textarea, button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.editor :is(button:enabled, a) { cursor: pointer; }
+.editor button:disabled { cursor: not-allowed; }
+.fields [data-pdf-actions] {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: auto calc(-1 * var(--pad)) 0;
+  padding: 12px var(--pad);
+  border-top: 1px solid var(--line);
+  background: white;
+}
+
+@media (min-width: 40rem) {
+  .editor { height: calc(100dvh - 7rem); }
+}
+@media (min-width: 64rem) {
+  .editor { height: calc(100dvh - 4rem); gap: 18px; }
+  .workspace { grid-template-columns: clamp(390px, 46%, 680px) minmax(0, 1fr); }
+  .pane + .pane { border-left: 1px solid var(--line); }
+  .inactive { display: flex; }
+}
+@media (max-width: 40rem) {
+  .editor { margin-inline: -8px; }
+  .fields :is(input, select, textarea) { font-size: 16px; }
+  .bar { min-height: 54px; }
+}

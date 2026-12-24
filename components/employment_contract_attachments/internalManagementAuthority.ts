@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { splitDocumentDate, copyAllPages, embedAttachmentFont, loadTemplate } from "./pdfHelpers";
+import { copyAllPages, embedAttachmentFont, loadTemplate } from "./pdfHelpers";
 import { drawTopCheckbox, drawTopText, formatGregorianDate } from "./pdfFormHelpers";
 import { canDelegate, departments, groups, validForm, type AuthorityForm } from "./internal_management_authority/model";
 import type { RenderedEmploymentAttachment } from "./types";
@@ -69,11 +69,6 @@ export async function renderInternalManagementAuthority(
     const center = 202 + index * 302;
     cell(2, "( " + person.name + " )", center - 130, 685, 260, 7, "center");
     if (person.position) cell(2, "ตำแหน่ง " + person.position, center - 130, 696, 260, 7, "center");
-    const dateCenters = [168.9, 182.6, 197.4];
-    splitDocumentDate(form.issueDate).forEach((part, i) => {
-      const width = i === 2 ? 12 : 9;
-      drawTopText(pages[1], font, part, dateCenters[i] + index * 255.1 - width / 2, 597, width, 5.6, "center");
-    });
   }
   const centers = [182, 279.5, 377, 474.5, 572];
   departments.forEach((department, i) => {

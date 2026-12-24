@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getActiveContractSigners } from "@/app/recruitment/lib/contracts/contractData";
 import { renderResignationForm } from "@/components/employment_contract_attachments/resignation_form";
+import { resignationAllowances } from "@/components/employment_contract_attachments/resignation_form/types";
 import { compensationInput, employeeDivision } from "../shared";
 import { personChoice, samePersonName } from "@/components/employment_contract_attachments/personChoice";
 import { requireScopedAccess } from "@/lib/auth/requireScopedAccess";
@@ -51,17 +52,17 @@ export async function GET(request: Request) {
     if (params.get("kind") === "resignation" && params.get("employeeId")) {
       const record = await getEmployeeWithCompensation(params.get("employeeId")!, guard);
       if (!record) return NextResponse.json({ error: "ไม่พบพนักงาน" }, { status: 404 });
-      if (!record.compensation) return NextResponse.json({ error: "ไม่พบข้อมูลค่าตอบแทน" }, { status: 409 });
       return NextResponse.json({ employee: {
         employeeNameTh: employeeName(record.employee),
         companyName: record.company?.company_name_th || record.company?.company_name_en || "",
-        salary: compensationInput(record.compensation).salary,
+        ...(record.compensation ? compensationInput(record.compensation) : { salary: null }),
       } }, { headers: { "Cache-Control": "private, no-store" } });
     }
     if (params.get("kind") === "business_agreement_letter" && params.get("employeeId")) {
       const record = await getEmployeeWithCompensation(params.get("employeeId")!, guard);
       if (!record) return NextResponse.json({ error: "ไม่พบพนักงาน" }, { status: 404 });
       return NextResponse.json({
+        employeeNameTh: employeeName(record.employee),
         contractNo: record.employee.contract_number || "",
         businessRate: businessRateFromCompensation(record.compensation),
         signers: await businessSigners(),
@@ -101,10 +102,26 @@ export async function POST(request: Request) {
     }
 
     if (kind === "resignation") {
-      if (!record.compensation) return NextResponse.json({ error: "ไม่พบข้อมูลค่าตอบแทน" }, { status: 409 });
+      const pay = compensationInput(record.compensation);
+      if (!record.compensation || body.manualSalary !== undefined) {
+        const salary = body.manualSalary;
+        if (typeof salary !== "string" || !/^\d+(?:\.\d{1,2})?$/.test(salary) ||
+            !Number.isFinite(Number(salary)) || Number(salary) <= 0) {
+          return NextResponse.json({ error: "กรุณากรอกเงินเดือนมากกว่า 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง" }, { status: 400 });
+        }
+        pay.salary = Number(salary);
+      }
+      for (const [field, label] of resignationAllowances) {
+        const value = body.manualAllowances?.[field];
+        if (value === undefined) continue;
+        if (typeof value !== "string" || (value !== "" && !/^\d+(?:\.\d{1,2})?$/.test(value)) || !Number.isFinite(Number(value))) {
+          return NextResponse.json({ error: `กรุณากรอก${label} ตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง` }, { status: 400 });
+        }
+        pay[field] = Number(value);
+      }
       const manager = await resolvePerson(body.directManagerId, body.directManagerName);
       if (!manager?.name || !body.finalPay) return NextResponse.json({ error: "กรุณาตรวจสอบหัวหน้างานและข้อมูลเงินงวดสุดท้าย" }, { status: 400 });
-      const { employee, company, compensation } = record;
+      const { employee, company } = record;
       const bytes = await renderResignationForm({
         employeeNameTh: employeeName(employee),
         employeeCode: employee.employee_code || "",
@@ -115,7 +132,7 @@ export async function POST(request: Request) {
         department: employee.departments?.department_name || "",
         divisionUnit: employeeDivision(employee),
         startDate: employee.start_work_date || employee.hire_date || "",
-        ...compensationInput(compensation),
+        ...pay,
       }, body, manager.name);
       return new NextResponse(Buffer.from(bytes), { headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=Resignation-Form.pdf", "Cache-Control": "private, no-store" } });
     }
@@ -143,7 +160,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "กรุณาระบุวันที่ทำข้อตกลงให้ถูกต้อง" }, { status: 400 });
       const rate = numericRate(body.businessRate);
       if (rate === null || rate === undefined) return NextResponse.json({ error: "กรุณาระบุอัตราค่าตอบแทนเป็นตัวเลขตั้งแต่ 0 ขึ้นไป" }, { status: 400 });
-      const contractNo = inputBase.contractNo || String(body.contractNo || "").trim();
+      const contractNo = typeof body.contractNo === "string" ? body.contractNo.trim() : inputBase.contractNo;
       if (!contractNo || contractNo.length > 100 || /[\r\n]/.test(contractNo))
         return NextResponse.json({ error: "กรุณาระบุเลขสัญญาจ้าง" }, { status: 400 });
       const signer = (await businessSigners()).find(row => row.id === body.signerId);

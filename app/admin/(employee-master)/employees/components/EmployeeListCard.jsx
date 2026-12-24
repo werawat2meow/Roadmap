@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import EmploymentClearanceDialog from "@/components/employment_clearance/EmploymentClearanceDialog";
 import EmploymentContract365Dialog from "@/components/employment_contract_365/EmploymentContract365Dialog";
 import EmploymentGuaranteeDialog from "@/components/employment_guarantee/EmploymentGuaranteeDialog";
@@ -24,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import DeleteConfirm from "@/app/admin/(employee-master)/components/master/DeleteConfirm";
+import { canDelegate } from "@/components/employment_contract_attachments/internal_management_authority/model";
 import EmployeeFormModal from "./EmployeeFormModal";
 
 const PAGE_SIZE = 10;
@@ -104,9 +106,9 @@ const employeeForms = [
   },
   {
     key: "resignation",
-    shortTitle: "แจ้งลาออก",
-    title: "แบบฟอร์มแจ้งลาออก",
-    description: "ออกแบบฟอร์มแจ้งลาออก",
+    shortTitle: "ฟอร์มลาออก",
+    title: "แบบฟอร์มลาออก",
+    description: "ออกแบบฟอร์มลาออก",
     icon: FilePenLine,
     tone: "from-orange-500 to-red-600",
   },
@@ -228,11 +230,6 @@ export default function EmployeeListCard({
       setGuaranteeOpen(true);
       return;
     }
-    if (form.key === "employment-contract-119" && formEmployee?.id) {
-      const params = new URLSearchParams({ employeeId: formEmployee.id });
-      window.open(`/admin/employees/forms/contract-119?${params}`, "_blank", "noopener,noreferrer");
-      return;
-    }
     if (form.key === "employment-clearance" && formEmployee?.id) {
       setClearanceOpen(true);
       return;
@@ -242,7 +239,7 @@ export default function EmployeeListCard({
       return;
     }
     if (form.comingSoon) return;
-    if (["resignation", "income_certificate", "internal_management_authority", "orientation_acknowledgement", "business_agreement_letter", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
+    if (["orientation_acknowledgement", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
       setSelectedFormKey(form.key);
       return;
     }
@@ -329,9 +326,12 @@ export default function EmployeeListCard({
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         {employee.employee_photo_url ? (
-                          <img
+                          <Image
                             src={employee.employee_photo_url}
                             alt=""
+                            width={40}
+                            height={40}
+                            unoptimized
                             className="h-10 w-10 shrink-0 rounded-full bg-white object-cover object-top"
                           />
                         ) : (
@@ -510,9 +510,16 @@ export default function EmployeeListCard({
             </div>
             <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
               {employeeForms.map((form) => {
-                const Icon = form.comingSoon ? Ban : form.icon;
-                if (form.key === "employment-contract-119" && formEmployee?.id) {
-                  const href = `/admin/employees/forms/contract-119?employeeId=${encodeURIComponent(formEmployee.id)}`;
+                const levelRestricted =
+                  form.key === "internal_management_authority" &&
+                  !canDelegate(String(formEmployee.position_levels?.level_code ?? ""));
+                const disabled = form.comingSoon || levelRestricted;
+                const Icon = disabled ? Ban : form.icon;
+                const standalone = ["resignation", "income_certificate", "business_agreement_letter", "internal_management_authority"].includes(form.key);
+                if (!disabled && formEmployee?.id && (standalone || form.key === "employment-contract-119")) {
+                  const params = new URLSearchParams({ employeeId: formEmployee.id });
+                  if (standalone) params.set("kind", form.key);
+                  const href = `/admin/employees/forms/${standalone ? "document" : "contract-119"}?${params}`;
                   return (
                     <a
                       key={form.key}
@@ -540,10 +547,10 @@ export default function EmployeeListCard({
                   <button
                     key={form.key}
                     type="button"
-                    disabled={form.comingSoon || (form.key === "internal_management_authority" && !/^P?(7|8|9|10)$/i.test(String(formEmployee.position_levels?.level_code || "")))}
+                    disabled={disabled}
                     onClick={() => openEmployeeForm(form)}
-                    title={form.title}
-                    className={`group relative flex min-h-24 items-center gap-2 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${form.tone} px-3 py-4 text-left text-white shadow-[0_8px_0_rgba(15,23,42,0.16),0_16px_24px_rgba(15,23,42,0.14)] ring-1 ring-white/25 transition duration-150 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 ${form.comingSoon ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:-translate-y-1 active:translate-y-1"}`}
+                    title={levelRestricted ? "ออกเอกสารได้เฉพาะพนักงาน P7–P10" : form.title}
+                    className={`group relative flex min-h-24 items-center gap-2 overflow-hidden rounded-full border border-white/70 bg-gradient-to-r ${levelRestricted ? "from-slate-500 to-slate-600" : form.tone} px-3 py-4 text-left text-white enabled:shadow-[0_8px_0_rgba(15,23,42,0.16),0_16px_24px_rgba(15,23,42,0.14)] ${form.comingSoon ? "opacity-60" : ""} ring-1 ring-white/25 transition duration-150 focus:outline-none focus:ring-4 focus:ring-emerald-300/60 ${disabled ? "cursor-not-allowed" : "cursor-pointer hover:-translate-y-1 active:translate-y-1"}`}
                   >
                     <span className="pointer-events-none absolute inset-1 rounded-full border border-white/20" />
                     <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-inner shadow-white/20">
@@ -554,11 +561,11 @@ export default function EmployeeListCard({
                         {form.shortTitle || form.title}
                       </span>
                       <span className="mt-0.5 block truncate text-[11px] text-white/80">
-                        {form.description}
+                        {levelRestricted ? "เฉพาะระดับ P7–P10" : form.description}
                       </span>
                     </span>
-                    <span className={`relative shrink-0 rounded-full border border-white/25 bg-white/15 px-3 py-2 text-xs font-bold shadow-inner shadow-white/10 ${form.comingSoon ? "" : "transition group-hover:bg-white/25"}`}>
-                      {form.comingSoon ? "เร็ว ๆ นี้" : "กดที่นี่ ›"}
+                    <span className={`relative shrink-0 rounded-full border border-white/25 bg-white/15 px-3 py-2 text-xs font-bold shadow-inner shadow-white/10 ${disabled ? "" : "transition group-hover:bg-white/25"}`}>
+                      {levelRestricted ? "ไม่มีสิทธิ์" : form.comingSoon ? "เร็ว ๆ นี้" : "กดที่นี่ ›"}
                     </span>
                   </button>
                 );

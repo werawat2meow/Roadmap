@@ -1,3 +1,10 @@
+export const resignationAllowances = [
+  ["positionAllowance", "ค่าตำแหน่ง"],
+  ["livingAllowance", "ค่าครองชีพ"],
+  ["specialAllowance", "Fixed Allowance"],
+  ["fuelAllowance", "ค่าน้ำมัน"],
+] as const;
+
 export type ResignationReasonKey =
   | "newJob"
   | "betterSalary"

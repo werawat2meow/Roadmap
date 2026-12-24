@@ -7,6 +7,11 @@ import type { IncomeCertificateFormData } from "@/components/employment_contract
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const compensationFields = new Set([
+  "salary", "positionAllowance", "livingAllowance", "specialAllowance",
+  "fuelAllowance", "phoneAllowance", "ocAllowance",
+]);
+
 function mapEmployee(employee: any, compensation: any, company: any, manualCompensation: Record<string, unknown> = {}) {
   return {
     company,
@@ -50,6 +55,13 @@ export async function POST(request: Request) {
     const form = await request.json() as IncomeCertificateFormData;
     if (!form.employeeId || !Array.isArray(form.variableIncome) || form.variableIncome.length !== 6 || form.variableIncome.some(row => !row.month || !row.type)) {
       return NextResponse.json({ error: "กรุณาเลือกเดือนและกรอกประเภทค่าตอบแทนให้ครบ 6 เดือน" }, { status: 400 });
+    }
+    if (form.manualCompensation !== undefined && (!form.manualCompensation ||
+      typeof form.manualCompensation !== "object" || Array.isArray(form.manualCompensation) ||
+      Object.entries(form.manualCompensation).some(([field, value]) =>
+        !compensationFields.has(field) || typeof value !== "number" || !Number.isFinite(value) ||
+        value < 0 || Number(value.toFixed(2)) !== value))) {
+      return NextResponse.json({ error: "กรุณากรอกค่าตอบแทนตั้งแต่ 0 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง" }, { status: 400 });
     }
     const record = await getEmployeeWithCompensation(form.employeeId, guard);
     if (!record) return NextResponse.json({ error: "ไม่พบพนักงานหรือไม่มีสิทธิ์เข้าถึง" }, { status: 404 });

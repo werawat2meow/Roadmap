@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import EmploymentClearanceDialog from "@/components/employment_clearance/EmploymentClearanceDialog";
 import EmploymentContract365Dialog from "@/components/employment_contract_365/EmploymentContract365Dialog";
 import EmploymentGuaranteeDialog from "@/components/employment_guarantee/EmploymentGuaranteeDialog";
@@ -229,11 +230,6 @@ export default function EmployeeListCard({
       setGuaranteeOpen(true);
       return;
     }
-    if (form.key === "employment-contract-119" && formEmployee?.id) {
-      const params = new URLSearchParams({ employeeId: formEmployee.id });
-      window.open(`/admin/employees/forms/contract-119?${params}`, "_blank", "noopener,noreferrer");
-      return;
-    }
     if (form.key === "employment-clearance" && formEmployee?.id) {
       setClearanceOpen(true);
       return;
@@ -243,7 +239,7 @@ export default function EmployeeListCard({
       return;
     }
     if (form.comingSoon) return;
-    if (["resignation", "income_certificate", "internal_management_authority", "orientation_acknowledgement", "business_agreement_letter", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
+    if (["orientation_acknowledgement", "driving_accident", "restaurant_staff_trip"].includes(form.key)) {
       setSelectedFormKey(form.key);
       return;
     }
@@ -330,9 +326,12 @@ export default function EmployeeListCard({
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         {employee.employee_photo_url ? (
-                          <img
+                          <Image
                             src={employee.employee_photo_url}
                             alt=""
+                            width={40}
+                            height={40}
+                            unoptimized
                             className="h-10 w-10 shrink-0 rounded-full bg-white object-cover object-top"
                           />
                         ) : (
@@ -511,9 +510,16 @@ export default function EmployeeListCard({
             </div>
             <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
               {employeeForms.map((form) => {
-                const Icon = form.comingSoon ? Ban : form.icon;
-                if (form.key === "employment-contract-119" && formEmployee?.id) {
-                  const href = `/admin/employees/forms/contract-119?employeeId=${encodeURIComponent(formEmployee.id)}`;
+                const levelRestricted =
+                  form.key === "internal_management_authority" &&
+                  !canDelegate(String(formEmployee.position_levels?.level_code ?? ""));
+                const disabled = form.comingSoon || levelRestricted;
+                const Icon = disabled ? Ban : form.icon;
+                const standalone = ["resignation", "income_certificate", "business_agreement_letter", "internal_management_authority"].includes(form.key);
+                if (!disabled && formEmployee?.id && (standalone || form.key === "employment-contract-119")) {
+                  const params = new URLSearchParams({ employeeId: formEmployee.id });
+                  if (standalone) params.set("kind", form.key);
+                  const href = `/admin/employees/forms/${standalone ? "document" : "contract-119"}?${params}`;
                   return (
                     <a
                       key={form.key}

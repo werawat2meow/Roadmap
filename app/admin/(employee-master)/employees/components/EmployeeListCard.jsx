@@ -105,9 +105,9 @@ const employeeForms = [
   },
   {
     key: "resignation",
-    shortTitle: "แจ้งลาออก",
-    title: "แบบฟอร์มแจ้งลาออก",
-    description: "ออกแบบฟอร์มแจ้งลาออก",
+    shortTitle: "ฟอร์มลาออก",
+    title: "แบบฟอร์มลาออก",
+    description: "ออกแบบฟอร์มลาออก",
     icon: FilePenLine,
     tone: "from-orange-500 to-red-600",
   },
